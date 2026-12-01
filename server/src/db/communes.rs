@@ -128,14 +128,15 @@ pub async fn detail(pool: &SqlitePool, bfs_id: i64) -> sqlx::Result<Option<Commu
     .fetch_all(pool)
     .await?;
     commune.holdings = sqlx::query_as(
-        "SELECT d.year, s.family, count(DISTINCT d.sha256) AS documents, \
+        "SELECT y.year, s.family, count(DISTINCT d.sha256) AS documents, \
          sum(s.pages) AS pages, \
          count(DISTINCT CASE WHEN s.position = 1 THEN d.sha256 END) AS first_part_documents \
          FROM documents d \
+         JOIN document_years y ON y.sha256 = d.sha256 \
          JOIN sections s ON s.sha256 = d.sha256 \
          JOIN document_communes dc ON dc.sha256 = d.sha256 \
-         WHERE dc.bfs_id = ? AND d.year IS NOT NULL \
-         GROUP BY d.year, s.family ORDER BY d.year DESC, s.family",
+         WHERE dc.bfs_id = ? \
+         GROUP BY y.year, s.family ORDER BY y.year DESC, s.family",
     )
     .bind(bfs_id)
     .fetch_all(pool)

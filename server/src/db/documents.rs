@@ -45,8 +45,9 @@ pub struct Search {
     /// commission, commune, other_public_body, private, unknown.
     #[serde(default)]
     pub body: Option<String>,
-    /// The document's year: of its date, else the one year the classifier read, else of the
-    /// commune's listing date.
+    /// A year the document is about: any year the classifier read in it (a budget's financial
+    /// year, both years of a booklet with last year's accounts and next year's budget); else the
+    /// year of its date, else of the commune's listing date.
     #[serde(default)]
     pub year: Option<i64>,
     /// Text the document's title contains, ignoring case; from 3 characters on also ignoring
@@ -126,9 +127,11 @@ impl Facet {
     /// NULL last.
     fn sql(self) -> (&'static str, &'static str) {
         match self {
+            // a document counts once for each year it is about
             Facet::Years => (
-                "SELECT d.year, count(*) FROM documents d WHERE 1",
-                " GROUP BY d.year ORDER BY d.year IS NULL, d.year DESC",
+                "SELECT y.year, count(*) FROM documents d \
+                 LEFT JOIN document_years y ON y.sha256 = d.sha256 WHERE 1",
+                " GROUP BY y.year ORDER BY y.year IS NULL, y.year DESC",
             ),
             // documents, not sections: a document with two sections of a type counts once
             Facet::Sections => (
@@ -171,7 +174,9 @@ fn push_filters(qb: &mut QueryBuilder<Sqlite>, s: &Search, counting: Option<Face
         qb.push(" AND d.body_kind = ").push_bind(body.to_string());
     }
     if let Some(year) = s.year.filter(|_| !own(Facet::Years)) {
-        qb.push(" AND d.year = ").push_bind(year);
+        qb.push(" AND d.sha256 IN (SELECT sha256 FROM document_years WHERE year = ")
+            .push_bind(year)
+            .push(")");
     }
     if let Some(q) = text(&s.q) {
         if q.chars().count() >= 3 {

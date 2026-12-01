@@ -124,6 +124,7 @@ def test_build_writes_the_serving_database_from_scratch(tmp_path, monkeypatch):
         "communes": 3,
         "runs": 1,
         "documents": 2,
+        "document_years": 3,
         "document_communes": 3,
         "sections": 3,
         "register": 3,
@@ -250,7 +251,9 @@ NEXT_YEAR = dt.date.today().year + 1
         ("2024-09-17", [2025], 2025),  # a budget counts for its financial year, not its adoption
         ("2025-04-02", [2024], 2024),  # and accounts for the year they close
         (f"{NEXT_YEAR - 1}-11-20", [NEXT_YEAR], NEXT_YEAR),  # next year's budget, out this autumn
-        ("2024-11-28", [2024, 2025], 2024),  # several years: the year of the date
+        ("2024-11-28", [2025, 2024], 2024),  # several years: the year of the date
+        ("2019-10-01", [2021, 2020, 2022], 2020),  # a financial plan: the first of its years
+        ("2024-05-02", [], 2024),  # no year read: the year of the date
     ],
 )
 def test_the_year_is_the_one_the_document_is_about(tmp_path, monkeypatch, date, years, year):
@@ -267,6 +270,10 @@ def test_the_year_is_the_one_the_document_is_about(tmp_path, monkeypatch, date, 
     assert db.execute(
         "SELECT date, year FROM documents WHERE sha256 = ?", (PENDING,)
     ).fetchone() == (date, year)
+    # the year filter finds the document under every year it is about
+    assert [
+        y for (y,) in db.execute("SELECT year FROM document_years WHERE sha256 = ?", (PENDING,))
+    ] == sorted(years or [year])
 
 
 def test_each_page_counts_once_for_the_first_section_that_covers_it(tmp_path, monkeypatch):

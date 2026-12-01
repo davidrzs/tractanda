@@ -46,9 +46,10 @@ pub struct CommuneDetail {
     pub holdings: Vec<Holding>,
 }
 
-/// A commune's documents of a year with a section of a family. `pages` and
+/// A commune's documents about a year with a section of a family. `pages` and
 /// `first_part_documents` add up across the families of a year without counting a page or a
-/// document twice; `documents` counts a document once for each family it has a section of.
+/// document twice; `documents` counts a document once for each family it has a section of. A
+/// document about several years counts in each of them.
 #[derive(FromRow, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct Holding {

@@ -61,6 +61,7 @@ TABLES = (
     "communes",
     "runs",
     "documents",
+    "document_years",
     "document_communes",
     "sections",
     "register",
@@ -174,12 +175,14 @@ def _text(value) -> str | None:
     return value or None
 
 
-def _year(date: str | None, years: list, listing_date: str | None) -> int | None:
-    """The one year the document is about, as the classifier read it; else the year of the date;
-    else of the listing date. A budget or accounts are about their financial year, not the year
-    they were adopted in: a budget for 2025 adopted in December 2024 counts for 2025."""
-    if len(years) == 1 and isinstance(years[0], int):
-        return years[0]
+def _year(date: str | None, years: list[int], listing_date: str | None) -> int | None:
+    """The year a document is sorted and shown by: the one year it is about, as the classifier
+    read it; of several, the year of its date if it is one of them, else the first; else the year
+    of the date; else of the listing date. A budget or accounts are about their financial year,
+    not the year they were adopted in: a budget for 2025 adopted in December 2024 counts for 2025."""
+    if years:
+        dated = int(date[:4]) if date else None
+        return dated if dated in years else min(years)
     if date:
         return int(date[:4])
     return int(listing_date[:4]) if listing_date else None
@@ -218,9 +221,10 @@ def _documents(db, database_path: Path, process_path: Path, first_seen: dict[str
         if date and date > today.isoformat():
             date = None
         # next year's budget is published in the autumn before it; later years are misread
-        years = [
-            y for y in answer.get("years") or [] if not (isinstance(y, int) and y > today.year + 1)
-        ]
+        years = sorted(
+            {y for y in answer.get("years") or [] if isinstance(y, int) and y <= today.year + 1}
+        )
+        year = _year(date, years, listing_date)
         if listing_date and listing_date > today.isoformat():
             listing_date = None
         db.execute(
@@ -237,11 +241,15 @@ def _documents(db, database_path: Path, process_path: Path, first_seen: dict[str
                 answer.get("body_kind"),
                 date,
                 ",".join(str(y) for y in years),
-                _year(date, years, listing_date),
+                year,
                 ",".join(answer.get("languages") or []),
                 int(answer.get("personal_data") == "yes"),
                 sent,
             ),
+        )
+        db.executemany(
+            "INSERT INTO document_years VALUES (?,?)",
+            [(sha, y) for y in years or ([year] if year is not None else [])],
         )
         shown = None
         if pages and sent is not None and sent < pages:

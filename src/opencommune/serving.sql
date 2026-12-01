@@ -42,13 +42,23 @@ CREATE TABLE IF NOT EXISTS documents (
     kind TEXT,                      -- meeting_booklet | bulletin | standalone
     body_kind TEXT,                 -- parliament | citizens_assembly | executive | commission | commune | other_public_body | private | unknown
     date TEXT,                      -- ISO date the classifier read, if any and not after the build day
-    years TEXT,                     -- comma-separated years the document concerns, as the classifier read them, none after the build year
-    year INTEGER,                   -- the year of date; else the one year in years; else of listing_date; else NULL
+    years TEXT,                     -- comma-separated years the document concerns, as the classifier read them, none after next year
+    year INTEGER,                   -- for sorting and display: the one year in years; else the year of date if among years; else the first of years; else of date; else of listing_date; else NULL
     languages TEXT,                 -- comma-separated: de, fr, it, rm, en, other
     personal_data INTEGER NOT NULL, -- 1 when the classifier saw personal data, else 0; never shown
     pages_seen INTEGER              -- pages the classifier saw; fewer than page_count above 150 pages
 );
 CREATE INDEX IF NOT EXISTS documents_year ON documents (year);
+
+-- Every year a document is about, for the year filter and the counts per year: the years the
+-- classifier read in it, else its `year`. A meeting booklet with the accounts for 2023 and the
+-- budget for 2025 has two rows. A document without a year has none.
+CREATE TABLE IF NOT EXISTS document_years (
+    sha256 TEXT NOT NULL REFERENCES documents (sha256),
+    year INTEGER NOT NULL,
+    PRIMARY KEY (sha256, year)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS document_years_year ON document_years (year, sha256);
 
 -- The title index for the search box: FTS5 with the trigram tokenizer over `title` and
 -- `body_name`. A query matches any three or more characters, also inside a word, and ignores

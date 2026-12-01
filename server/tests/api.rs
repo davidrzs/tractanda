@@ -48,10 +48,13 @@ INSERT INTO documents (sha256, title, body_name, first_seen, listing_date, page_
   ('bbbb', 'Procès-verbal 2025', 'Conseil communal', '2026-09-06', NULL, 30, 'classify-aaaa',
    'meeting_booklet', 'parliament', '2025-09-03', '2025,2026', 2025, 'fr,de', 1, 30),
   ('cccc', 'Budget 2024', 'Stadtrat', '2026-09-07', '2023-11-01', 200, 'classify-aaaa',
-   'standalone', 'executive', NULL, '2024', 2023, 'de', 0, 150),
+   'standalone', 'executive', NULL, '2024', 2024, 'de', 0, 150),
   ('dddd', NULL, NULL, '2026-09-08', NULL, 3, 'classify-aaaa', NULL, NULL, NULL, '', NULL, '', 0, 3),
   ('eeee', 'Mitteilungsblatt 100% Mai', NULL, '2026-09-08', '2024-05-01', 4, 'classify-aaaa', NULL,
    NULL, NULL, '', 2024, 'de', 0, 4);
+-- every year a document is about: bbbb two, dddd none
+INSERT INTO document_years VALUES
+  ('aaaa', 2024), ('bbbb', 2025), ('bbbb', 2026), ('cccc', 2024), ('eeee', 2024);
 INSERT INTO document_communes VALUES
   ('aaaa', 261, 'https://www.stadt-zuerich.ch/p.pdf'),
   ('bbbb', 5938, 'https://www.yverdon.ch/pv.pdf'),
@@ -340,8 +343,18 @@ async fn a_commune_has_its_register_entry_and_access_observations() {
         zh["holdings"],
         json!([
             {"year": 2024, "family": "deliberation", "documents": 1, "pages": 11, "first_part_documents": 0},
-            {"year": 2024, "family": "proposals", "documents": 1, "pages": 1, "first_part_documents": 1},
-            {"year": 2023, "family": "money", "documents": 1, "pages": 200, "first_part_documents": 1}
+            {"year": 2024, "family": "money", "documents": 1, "pages": 200, "first_part_documents": 1},
+            {"year": 2024, "family": "proposals", "documents": 1, "pages": 1, "first_part_documents": 1}
+        ])
+    );
+    // a document about two years counts in each
+    let (_, vd) = get(&f.router, "/api/communes/5938").await;
+    assert_eq!(
+        vd["holdings"],
+        json!([
+            {"year": 2026, "family": "deliberation", "documents": 1, "pages": 30, "first_part_documents": 1},
+            {"year": 2025, "family": "deliberation", "documents": 1, "pages": 30, "first_part_documents": 1},
+            {"year": 2024, "family": "money", "documents": 1, "pages": 200, "first_part_documents": 1}
         ])
     );
     assert_eq!(zh["documents"], 4);
@@ -401,9 +414,9 @@ async fn documents_are_listed_newest_first_with_facets() {
         page["facets"],
         json!({
             "years": [
+                {"value": 2026, "count": 1},
                 {"value": 2025, "count": 1},
-                {"value": 2024, "count": 2},
-                {"value": 2023, "count": 1},
+                {"value": 2024, "count": 3},
                 {"value": null, "count": 1}
             ],
             "sections": [
@@ -437,15 +450,21 @@ async fn each_facet_is_counted_without_its_own_filter() {
     assert_eq!(page["facets"]["sections"].as_array().unwrap().len(), 4);
     assert_eq!(
         page["facets"]["years"],
-        json!([{"value": 2025, "count": 1}, {"value": 2024, "count": 1}])
+        json!([
+            {"value": 2026, "count": 1},
+            {"value": 2025, "count": 1},
+            {"value": 2024, "count": 1}
+        ])
     );
+    // a year finds every document about it, also one about two years
+    let (_, page) = get(&f.router, "/api/documents?year=2026").await;
+    assert_eq!(shas(&page), ["bbbb"]);
     let (_, page) = get(&f.router, "/api/documents?commune=261&year=2024").await;
-    assert_eq!(shas(&page), ["aaaa", "eeee"]);
+    assert_eq!(shas(&page), ["aaaa", "eeee", "cccc"]);
     assert_eq!(
         page["facets"]["years"],
         json!([
-            {"value": 2024, "count": 2},
-            {"value": 2023, "count": 1},
+            {"value": 2024, "count": 3},
             {"value": null, "count": 1}
         ])
     );
@@ -1379,8 +1398,11 @@ async fn commune_pages_carry_their_facts_for_crawlers() {
     assert!(html.contains(&format!("<title>{title}</title>")));
     assert!(html.contains(
         "<meta name=\"description\" content=\"Zürich (ZH) : procès-verbaux, ordres du jour, budgets \
-         et comptes 2023–2024, 4 documents, recherche en texte intégral et liens vers les originaux.\">"
+         et comptes 2024, 4 documents, recherche en texte intégral et liens vers les originaux.\">"
     ));
+    // the span runs to the last year a document is about: bbbb is about 2025 and 2026
+    let (_, _, vd) = page(&f.router, "/fr/gemeinden/5938").await;
+    assert!(vd.contains("budgets et comptes 2024–2026, 2 documents,"));
     assert!(
         html.contains("<link rel=\"canonical\" href=\"https://example.test/fr/gemeinden/261\">")
     );
@@ -1404,7 +1426,7 @@ async fn commune_pages_carry_their_facts_for_crawlers() {
     assert!(html.contains("data-sveltekit-preload-data=\"hover\"><main id=\"oc-facts\">"));
     assert!(facts.starts_with("<h1>Zürich</h1><p>Zürich (ZH) : 4 documents"));
     assert!(facts.contains("<p><a href=\"/fr/kantone/zh\">Canton de Zurich</a></p>"));
-    assert!(facts.contains("<p>2024: 2 · 2023: 1 · sans année: 1</p>"));
+    assert!(facts.contains("<p>2024: 3 · sans année: 1</p>"));
     assert!(facts.contains(
         "<li>12.06.2024: <a href=\"https://example.test/original/aaaa?commune=261\" rel=\"nofollow\">Protokoll Gemeindeversammlung 2024</a></li>"
     ));
@@ -2067,7 +2089,7 @@ async fn full_text_filters_and_facets() {
     assert_eq!(
         page["facets"],
         json!({
-            "years": [{"value": 2024, "count": 1}, {"value": 2023, "count": 1}],
+            "years": [{"value": 2024, "count": 2}],
             "sections": [
                 {"value": "budget", "count": 1},
                 {"value": "invitation_agenda", "count": 1}
@@ -2095,7 +2117,10 @@ async fn full_text_filters_and_facets() {
         ["aaaa", "cccc"]
     );
     assert_eq!(only("/api/pages?q=Steuerfuss&canton=VD").await, ["cccc"]);
-    assert_eq!(only("/api/pages?q=Steuerfuss&year=2024").await, ["aaaa"]);
+    assert_eq!(
+        only("/api/pages?q=Steuerfuss&year=2024").await,
+        ["aaaa", "cccc"]
+    );
     assert_eq!(
         only("/api/pages?q=Steuerfuss&body=executive").await,
         ["cccc"]

@@ -53,11 +53,12 @@ accounts, invitation_agenda, proposal, member_request, regulation, report, notic
 news, other, unclear). `family`: documents with at least one section of this family \
 (deliberation, money, proposals, rules, information, other). `body`: parliament, \
 citizens_assembly, executive, commission, commune, other_public_body, private or unknown. `year`: \
-the year of the document's date, else the one year the classifier read, else the year of the \
-commune's listing date. `q`: text the document's title contains, ignoring case (and accents from \
-3 characters on); search_text searches the text of the pages. `limit` 0 to 100 (default 20) \
-and `offset` page through the results. Returns `total`, `facets` (documents per \
-year, section type and body, each counted with every filter except its own) and `items`: title \
+a year the document is about: any year the classifier read in it (a budget's financial year), \
+else the year of its date, else of the commune's listing date. `q`: text the document's title \
+contains, ignoring case (and accents from 3 characters on); search_text searches the text of \
+the pages. `limit` 0 to 100 (default 20) and `offset` page through the results. Returns \
+`total`, `facets` (documents per year, section type and body, each counted with every filter \
+except its own; a document counts under each year it is about) and `items`: title \
 and body as printed (private names appear as [name], in ASCII brackets; the page text uses \
 full-width ［name］), dates, pages, sections as their type and \
 pages (as minutes 2-11, with (partly unseen) when the classifier saw only some of their pages), \

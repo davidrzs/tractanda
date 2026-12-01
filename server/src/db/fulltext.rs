@@ -67,7 +67,8 @@ pub struct TextSearch {
     /// A canton's code, such as ZH: the documents of its communes.
     #[serde(default)]
     pub canton: Option<String>,
-    /// The document's year.
+    /// A year the document is about: any year the classifier read in it, else the year of its
+    /// date, else of the commune's listing date.
     #[serde(default)]
     pub year: Option<i64>,
     /// The earliest date (YYYY-MM-DD) of the document: its date, else the commune's listing date.
@@ -544,7 +545,9 @@ fn push_hits(qb: &mut QueryBuilder<Sqlite>, s: &TextSearch, query: &Query, sort:
             .push(")");
         }
         if let Some(year) = s.year {
-            qb.push(" AND d.year = ").push_bind(year);
+            qb.push(" AND d.sha256 IN (SELECT sha256 FROM document_years WHERE year = ")
+                .push_bind(year)
+                .push(")");
         }
         if !languages.is_empty() {
             // `languages` is a comma-separated list such as "fr,de"
@@ -630,8 +633,8 @@ const SUMMARY: &str = "\
 SELECT 'hits' AS kind, NULL AS number, NULL AS text, NULL AS name, count(*) AS n, NULL AS score \
 FROM hit \
 UNION ALL SELECT 'total', NULL, NULL, NULL, count(*), NULL FROM doc \
-UNION ALL SELECT 'year', d.year, NULL, NULL, count(*), NULL \
-FROM doc CROSS JOIN documents d ON d.sha256 = doc.sha256 GROUP BY d.year \
+UNION ALL SELECT 'year', y.year, NULL, NULL, count(*), NULL \
+FROM doc LEFT JOIN document_years y ON y.sha256 = doc.sha256 GROUP BY y.year \
 UNION ALL SELECT 'section', NULL, s.type, NULL, count(DISTINCT h.sha256), NULL \
 FROM hit h CROSS JOIN sections s ON s.sha256 = h.sha256 \
 AND h.page BETWEEN s.first_page AND s.last_page GROUP BY s.type \

@@ -1,5 +1,8 @@
+import datetime as dt
 import json
 import sqlite3
+
+import pytest
 
 from opencommune import build, release
 from opencommune.classify.store import Store
@@ -236,6 +239,34 @@ def test_a_date_or_year_after_the_build_day_is_left_out(tmp_path, monkeypatch):
     assert db.execute(
         "SELECT date, years, year, listing_date FROM documents WHERE sha256 = ?", (PENDING,)
     ).fetchone() == (None, "2024", 2024, None)
+
+
+NEXT_YEAR = dt.date.today().year + 1
+
+
+@pytest.mark.parametrize(
+    ("date", "years", "year"),
+    [
+        ("2024-09-17", [2025], 2025),  # a budget counts for its financial year, not its adoption
+        ("2025-04-02", [2024], 2024),  # and accounts for the year they close
+        (f"{NEXT_YEAR - 1}-11-20", [NEXT_YEAR], NEXT_YEAR),  # next year's budget, out this autumn
+        ("2024-11-28", [2024, 2025], 2024),  # several years: the year of the date
+    ],
+)
+def test_the_year_is_the_one_the_document_is_about(tmp_path, monkeypatch, date, years, year):
+    main, process = corpus(tmp_path, monkeypatch)
+    budget = {**ANSWER, "date": date, "years": years}
+    with Store(process) as store, store.transaction():
+        store.add_answer(
+            PENDING, build.CLASSIFICATION, "cls-2", budget, {}, model="m", pages=2, pages_sent=2
+        )
+
+    build.run(tmp_path / "serving.db", main, process)
+
+    db = sqlite3.connect(tmp_path / "serving.db")
+    assert db.execute(
+        "SELECT date, year FROM documents WHERE sha256 = ?", (PENDING,)
+    ).fetchone() == (date, year)
 
 
 def test_each_page_counts_once_for_the_first_section_that_covers_it(tmp_path, monkeypatch):

@@ -175,11 +175,13 @@ def _text(value) -> str | None:
 
 
 def _year(date: str | None, years: list, listing_date: str | None) -> int | None:
-    """The year of the date; else the one year the classifier read; else of the listing date."""
-    if date:
-        return int(date[:4])
+    """The one year the document is about, as the classifier read it; else the year of the date;
+    else of the listing date. A budget or accounts are about their financial year, not the year
+    they were adopted in: a budget for 2025 adopted in December 2024 counts for 2025."""
     if len(years) == 1 and isinstance(years[0], int):
         return years[0]
+    if date:
+        return int(date[:4])
     return int(listing_date[:4]) if listing_date else None
 
 
@@ -215,8 +217,9 @@ def _documents(db, database_path: Path, process_path: Path, first_seen: dict[str
         date = _iso_date(answer.get("date"))
         if date and date > today.isoformat():
             date = None
+        # next year's budget is published in the autumn before it; later years are misread
         years = [
-            y for y in answer.get("years") or [] if not (isinstance(y, int) and y > today.year)
+            y for y in answer.get("years") or [] if not (isinstance(y, int) and y > today.year + 1)
         ]
         if listing_date and listing_date > today.isoformat():
             listing_date = None

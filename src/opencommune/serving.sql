@@ -1,7 +1,8 @@
 -- The serving database: one SQLite file that `opencommune build` writes from scratch and the Rust
--- server only reads. Model answers enter only as enumerated fields, page numbers, and the title and
--- body as printed, in which the classifier wrote private names as [name] (prompt record
--- classify-65e415a748e2). The server's integration tests create their database from this file.
+-- server only reads. Model answers enter only as enumerated fields, page numbers, dates, and the
+-- title and body as printed, in which the classifier wrote private names as [name] (every prompt
+-- record the build reads asks for this). The server's integration tests create their database from
+-- this file.
 
 -- Communes the archive covers: the configured ones and those reached through archive collectors.
 CREATE TABLE IF NOT EXISTS communes (
@@ -16,7 +17,8 @@ CREATE TABLE IF NOT EXISTS communes (
     lon REAL
 );
 
--- One row per run that produced fields of `documents` or `sections`. `settings` holds every
+-- One row per run that produced fields of `documents` or `sections`. A file classified by several
+-- runs takes all its fields from the newest (build.py). `settings` holds every
 -- setting that changes what the run saw (resolution, page sampling, model); `note` says in plain
 -- sentences what those settings do to the data.
 CREATE TABLE IF NOT EXISTS runs (
@@ -25,10 +27,10 @@ CREATE TABLE IF NOT EXISTS runs (
     model TEXT,
     settings TEXT NOT NULL,         -- JSON
     note TEXT NOT NULL,
-    documents INTEGER NOT NULL      -- documents with an answer from this run
+    documents INTEGER NOT NULL      -- documents whose fields come from this run
 );
 
--- Every classified file, once, keyed by its content. Files without an answer from the run are not
+-- Every classified file, once, keyed by its content. Files without an answer from any run are not
 -- listed. Naturalisation documents and print views of service pages are not listed either
 -- (decisions 0014, 0018).
 CREATE TABLE IF NOT EXISTS documents (
@@ -46,7 +48,7 @@ CREATE TABLE IF NOT EXISTS documents (
     year INTEGER,                   -- for sorting and display: the one year in years; else the year of date if among years; else the first of years; else of date; else of listing_date; else NULL
     languages TEXT,                 -- comma-separated: de, fr, it, rm, en, other
     personal_data INTEGER NOT NULL, -- 1 when the classifier saw personal data, else 0; never shown
-    pages_seen INTEGER              -- pages the classifier saw; fewer than page_count above 150 pages
+    pages_seen INTEGER              -- pages the classifier saw; fewer than page_count when the file is longer than its run's max_pages (runs.settings)
 );
 CREATE INDEX IF NOT EXISTS documents_year ON documents (year);
 
@@ -87,8 +89,9 @@ CREATE TABLE IF NOT EXISTS sections (
     position INTEGER NOT NULL,      -- 1, 2, ... in the order the classifier gave them
     type TEXT NOT NULL,             -- minutes | decisions | vote_result | budget | accounts | invitation_agenda | proposal | member_request | regulation | report | notice | plan_or_map | news | other | unclear
     family TEXT NOT NULL,           -- deliberation | money | proposals | rules | information | other
-    first_page INTEGER NOT NULL,
+    first_page INTEGER NOT NULL,    -- the section runs from first_page to last_page, both included; 1 is the first page of the file
     last_page INTEGER NOT NULL,
+    date TEXT,                      -- ISO date the classifier read: of the meeting or ballot for minutes, decisions, a vote_result or an invitation_agenda; else the one printed on the section, for a budget or accounts the day they were approved or issued; NULL when none, after next year, or the run did not ask (classify-65e415a748e2)
     partly_unseen INTEGER NOT NULL, -- 1 when the section spans pages the classifier never saw
     pages INTEGER NOT NULL,         -- pages of the document the section counts: its range, less pages an earlier section counts
     PRIMARY KEY (sha256, position)

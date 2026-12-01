@@ -62,13 +62,14 @@ INSERT INTO document_communes VALUES
   ('cccc', 5938, 'https://www.yverdon.ch/budget.pdf'),
   ('dddd', 261, NULL),
   ('eeee', 261, 'ftp://old.example/x.pdf');
-INSERT INTO sections VALUES
-  ('aaaa', 1, 'invitation_agenda', 'proposals', 1, 1, 0, 1),
-  ('aaaa', 2, 'minutes', 'deliberation', 2, 11, 0, 10),
-  ('aaaa', 3, 'vote_result', 'deliberation', 12, 12, 0, 1),
-  ('bbbb', 1, 'minutes', 'deliberation', 1, 28, 0, 28),
-  ('bbbb', 2, 'minutes', 'deliberation', 29, 30, 0, 2),
-  ('cccc', 1, 'budget', 'money', 1, 200, 1, 200);
+INSERT INTO sections (sha256, position, type, family, first_page, last_page, date,
+  partly_unseen, pages) VALUES
+  ('aaaa', 1, 'invitation_agenda', 'proposals', 1, 1, '2024-06-12', 0, 1),
+  ('aaaa', 2, 'minutes', 'deliberation', 2, 11, '2024-06-12', 0, 10),
+  ('aaaa', 3, 'vote_result', 'deliberation', 12, 12, '2024-06-12', 0, 1),
+  ('bbbb', 1, 'minutes', 'deliberation', 1, 28, NULL, 0, 28),
+  ('bbbb', 2, 'minutes', 'deliberation', 29, 30, NULL, 0, 2),
+  ('cccc', 1, 'budget', 'money', 1, 200, NULL, 1, 200);
 INSERT INTO register VALUES
   (261, 'Zürich', 'ZH', 'configured', 'https://www.stadt-zuerich.ch', 'custom', 1, '2026-09-30',
    'reviewer', NULL, NULL),

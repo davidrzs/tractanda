@@ -32,6 +32,8 @@ REGISTER = [
     RegisterEntry(bfs_id=2, name="Beta", canton="ZH", website="https://shared.example/beta"),
     RegisterEntry(bfs_id=3, name="Gamma", canton="ZH", website="https://shared.example/gamma"),
 ]
+# cls-2, up to 150 pages a file, and the run after it, up to 500
+CLS2, NEW = "classify-65e415a748e2", "classify-d0b43fe410ec"
 SAMPLED, UNREADABLE, EXPIRED, PENDING, BUDGET = ("a" * 64, "b" * 64, "c" * 64, "d" * 64, "e" * 64)
 ANSWER = {
     "document_kind": "meeting_booklet",
@@ -90,7 +92,7 @@ def corpus(tmp_path, monkeypatch):
     ]
     (settings.raw_dir / "urls.jsonl").write_text("".join(json.dumps(x) + "\n" for x in lines))
     with Store(tmp_path / "process.db") as store, store.transaction():
-        version = build.CLASSIFICATION
+        version = CLS2
         store.add_answer(
             SAMPLED, version, "cls-2", ANSWER, {}, model="m", pages=200, pages_sent=150
         )
@@ -151,7 +153,7 @@ def test_build_writes_the_serving_database_from_scratch(tmp_path, monkeypatch):
         "2026-01-05",
         "2024-12-01",
         200,
-        build.CLASSIFICATION,
+        CLS2,
         "meeting_booklet",
         "citizens_assembly",
         "2024-11-28",
@@ -184,11 +186,12 @@ def test_build_writes_the_serving_database_from_scratch(tmp_path, monkeypatch):
         "WHERE sha256 = ? ORDER BY position",
         (SAMPLED,),
     ).fetchall() == [("minutes", "deliberation", 1, 10, 0), ("budget", "money", 60, 70, 1)]
-    assert set(build.FAMILIES) == set(
-        json.loads((build.records.PROMPTS / build.CLASSIFICATION / "schema.json").read_text())[
-            "properties"
-        ]["sections"]["items"]["properties"]["type"]["enum"]
-    )
+    for version in build.CLASSIFICATIONS:
+        assert set(build.FAMILIES) == set(
+            json.loads((build.records.PROMPTS / version / "schema.json").read_text())["properties"][
+                "sections"
+            ]["items"]["properties"]["type"]["enum"]
+        )
     assert db.execute(
         "SELECT c.name FROM document_communes d JOIN communes c USING (bfs_id) "
         "WHERE d.sha256 = ? ORDER BY c.name",
@@ -199,7 +202,7 @@ def test_build_writes_the_serving_database_from_scratch(tmp_path, monkeypatch):
     run_id, settings_json, note, documents = db.execute(
         "SELECT id, settings, note, documents FROM runs"
     ).fetchone()
-    assert run_id == build.CLASSIFICATION and documents == 2
+    assert run_id == CLS2 and documents == 2
     assert json.loads(settings_json)["max_pages"] == 150
     assert "more than 150 pages" in note and "the first 50" in note
     status, note = db.execute("SELECT status, note FROM register WHERE bfs_id = 1").fetchone()
@@ -226,9 +229,7 @@ def test_a_date_or_year_after_the_build_day_is_left_out(tmp_path, monkeypatch):
     main, process = corpus(tmp_path, monkeypatch)
     misread = {**ANSWER, "date": "2204-10-25", "years": [2024, 2204]}
     with Store(process) as store, store.transaction():
-        store.add_answer(
-            PENDING, build.CLASSIFICATION, "cls-2", misread, {}, model="m", pages=2, pages_sent=2
-        )
+        store.add_answer(PENDING, CLS2, "cls-2", misread, {}, model="m", pages=2, pages_sent=2)
     with sqlite3.connect(main) as db:
         db.execute("UPDATE pdf_catalog SET source_date = '2999-01-01' WHERE sha256 = ?", (PENDING,))
     serving = tmp_path / "serving.db"
@@ -260,9 +261,7 @@ def test_the_year_is_the_one_the_document_is_about(tmp_path, monkeypatch, date, 
     main, process = corpus(tmp_path, monkeypatch)
     budget = {**ANSWER, "date": date, "years": years}
     with Store(process) as store, store.transaction():
-        store.add_answer(
-            PENDING, build.CLASSIFICATION, "cls-2", budget, {}, model="m", pages=2, pages_sent=2
-        )
+        store.add_answer(PENDING, CLS2, "cls-2", budget, {}, model="m", pages=2, pages_sent=2)
 
     build.run(tmp_path / "serving.db", main, process)
 
@@ -289,7 +288,7 @@ def test_each_page_counts_once_for_the_first_section_that_covers_it(tmp_path, mo
     with Store(process) as store, store.transaction():
         store.add_answer(
             PENDING,
-            build.CLASSIFICATION,
+            CLS2,
             "cls-2",
             overlapping,
             {},
@@ -309,3 +308,68 @@ def test_each_page_counts_once_for_the_first_section_that_covers_it(tmp_path, mo
     assert db.execute(
         "SELECT pages FROM sections WHERE sha256 = ? ORDER BY position", (SAMPLED,)
     ).fetchall() == [(10,), (11,)]
+
+
+def test_a_file_takes_its_fields_from_the_newest_run_that_read_it(tmp_path, monkeypatch):
+    main, process = corpus(tmp_path, monkeypatch)
+    # SAMPLED, now 600 pages, read again up to 500; PENDING read by the new run only; BUDGET by
+    # cls-2 only
+    again = {
+        **ANSWER,
+        "years": [2024],
+        "sections": [
+            {"type": "invitation_agenda", "first_page": 1, "last_page": 1, "date": "2024-11-28"},
+            {"type": "minutes", "first_page": 2, "last_page": 160, "date": "2024-11-28"},
+        ],
+    }
+    dated = {
+        **ANSWER,
+        "sections": [
+            {"type": "minutes", "first_page": 1, "last_page": 1, "date": "2204-11-28"},
+            {
+                "type": "invitation_agenda",
+                "first_page": 2,
+                "last_page": 2,
+                "date": f"{NEXT_YEAR}-01-15",
+            },
+        ],
+    }
+    with Store(process) as store, store.transaction():
+        store.add_answer(SAMPLED, NEW, "delta", again, {}, model="m2", pages=600, pages_sent=500)
+        store.add_answer(PENDING, NEW, "delta", dated, {}, model="m2", pages=2, pages_sent=2)
+    serving = tmp_path / "serving.db"
+
+    build.run(serving, main, process)
+
+    db = sqlite3.connect(serving)
+    assert dict(db.execute("SELECT sha256, run_id FROM documents")) == {
+        SAMPLED: NEW,
+        PENDING: NEW,
+        BUDGET: CLS2,
+    }
+    assert db.execute(
+        "SELECT years, page_count, pages_seen FROM documents WHERE sha256 = ?", (SAMPLED,)
+    ).fetchone() == ("2024", 600, 500)
+
+    def sections(sha):
+        return db.execute(
+            "SELECT type, first_page, last_page, date, partly_unseen FROM sections "
+            "WHERE sha256 = ? ORDER BY position",
+            (sha,),
+        ).fetchall()
+
+    # the first 166 of 500 pages were all shown, where cls-2 showed only 50
+    assert sections(SAMPLED) == [
+        ("invitation_agenda", 1, 1, "2024-11-28", 0),
+        ("minutes", 2, 160, "2024-11-28", 0),
+    ]
+    # a meeting next year is kept, a later one is misread; cls-2 did not ask for a date
+    assert [d for *_, d, _ in sections(PENDING)] == [None, f"{NEXT_YEAR}-01-15"]
+    assert [d for *_, d, _ in sections(BUDGET)] == [None]
+    runs = {
+        run_id: (model, json.loads(settings_json)["max_pages"], documents)
+        for run_id, model, settings_json, documents in db.execute(
+            "SELECT id, model, settings, documents FROM runs"
+        )
+    }
+    assert runs == {NEW: ("m2", 500, 2), CLS2: ("m", 150, 1)}

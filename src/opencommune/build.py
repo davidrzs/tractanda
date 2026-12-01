@@ -3,12 +3,13 @@ a new file that replaces the old one only when it is complete.
 
 Sources: the communes and the catalogue in the main database (`opencommune catalog`), the URL
 index (when a file was first downloaded), the classification answers in the processing database,
-the prompt record of the classification run, the coverage register, the access observations and
+the prompt records of the classification runs, the coverage register, the access observations and
 the ledger of released versions (`release`).
 
-Only files with an answer from the classification run are listed (David, 2026-11-13). From an
-answer, the enumerated fields, the page numbers and the title and body as printed reach this file;
-the prompt has the model write private names as [name] in every field.
+Only files with an answer from a classification run are listed (David, 2026-11-13); a file answered
+by several runs takes all its fields from the newest. From an answer, the enumerated fields, the page
+numbers, the dates and the title and body as printed reach this file; every prompt has the model
+write private names as [name] in every field.
 """
 
 from __future__ import annotations
@@ -36,8 +37,11 @@ from .schemas import RawSidecar
 
 log = logging.getLogger(__name__)
 
-# The classification the site shows: cls-2, the whole archive at 75 dpi (David, 2026-11-11).
-CLASSIFICATION = "classify-65e415a748e2"
+# The classifications the site shows, newest first: a file takes its fields from the first of them
+# that answered it. cls-2 read the whole archive at 75 dpi (David, 2026-11-11); classify-d0b43fe410ec
+# reads the files added since and, up to 500 pages, those longer than the 150 pages cls-2 saw
+# (David, 2026-12-01).
+CLASSIFICATIONS = ("classify-d0b43fe410ec", "classify-65e415a748e2")
 # The family of each section type, for display and the commune overview (David, 2026-11-13). The one
 # place this mapping lives: the server and the website read the family from the serving database.
 FAMILIES = {
@@ -189,34 +193,35 @@ def _year(date: str | None, years: list[int], listing_date: str | None) -> int |
 
 
 def _documents(db, database_path: Path, process_path: Path, first_seen: dict[str, str]) -> None:
-    record = records.load(CLASSIFICATION)
+    loaded = {version: records.load(version) for version in CLASSIFICATIONS}
     with closing(sqlite3.connect(f"file:{database_path}?mode=ro", uri=True)) as main:
         catalogue = main.execute("SELECT sha256, source_date FROM pdf_catalog").fetchall()
         links = main.execute(
             "SELECT sha256, commune_bfs_id, source_url FROM pdf_catalog_communes"
         ).fetchall()
+    answers = {}
     with closing(sqlite3.connect(f"file:{process_path}?mode=ro", uri=True)) as process:
-        answers = {
-            sha: (json.loads(answer), model, pages, sent)
+        for version in reversed(CLASSIFICATIONS):  # oldest first: a newer answer replaces it
             for sha, answer, model, pages, sent in process.execute(
                 "SELECT sha256, answer, model, pages, pages_sent FROM answers WHERE version = ?",
-                (CLASSIFICATION,),
-            )
-        }
+                (version,),
+            ):
+                answers[sha] = (version, json.loads(answer), model, pages, sent)
 
     known = {row[0] for row in db.execute("SELECT bfs_id FROM communes")}
     # Nothing is dated after the day of the build: a later date or year is a misreading (a target
     # year, a typo) and would otherwise sort first in every list.
     today = dt.date.today()
-    models: set[str] = set()
-    listed: set[str] = set()
+    models: dict[str, set[str]] = {version: set() for version in CLASSIFICATIONS}
+    listed: dict[str, str] = {}  # each listed file, with the run it takes its fields from
     for sha, listing_date in catalogue:
         found = answers.get(sha)
         if found is None:
             continue  # not classified: not listed
-        answer, model, pages, sent = found
-        models.add(model or record.settings.model)
-        listed.add(sha)
+        version, answer, model, pages, sent = found
+        record = loaded[version]
+        models[version].add(model or record.settings.model)
+        listed[sha] = version
         date = _iso_date(answer.get("date"))
         if date and date > today.isoformat():
             date = None
@@ -236,7 +241,7 @@ def _documents(db, database_path: Path, process_path: Path, first_seen: dict[str
                 first_seen.get(sha) or _sidecar_date(sha),
                 listing_date,
                 pages,
-                CLASSIFICATION,
+                version,
                 answer.get("document_kind"),
                 answer.get("body_kind"),
                 date,
@@ -261,8 +266,12 @@ def _documents(db, database_path: Path, process_path: Path, first_seen: dict[str
             unseen = shown is not None and any(p not in shown for p in span)
             own = {p for p in span if p >= 1 and (not pages or p <= pages)} - counted
             counted |= own
+            # an invitation can be for a meeting next year; a later year is misread
+            section_date = _iso_date(section.get("date"))
+            if section_date and int(section_date[:4]) > today.year + 1:
+                section_date = None
             db.execute(
-                "INSERT INTO sections VALUES (?,?,?,?,?,?,?,?)",
+                "INSERT INTO sections VALUES (?,?,?,?,?,?,?,?,?)",
                 (
                     sha,
                     position,
@@ -270,6 +279,7 @@ def _documents(db, database_path: Path, process_path: Path, first_seen: dict[str
                     FAMILIES[section["type"]],
                     first,
                     last,
+                    section_date,
                     int(unseen),
                     len(own),
                 ),
@@ -278,16 +288,21 @@ def _documents(db, database_path: Path, process_path: Path, first_seen: dict[str
         "INSERT INTO document_communes VALUES (?,?,?)",
         [(sha, bfs, url) for sha, bfs, url in links if sha in listed and bfs in known],
     )
-    db.execute(
+    per_run = Counter(listed.values())
+    db.executemany(
         "INSERT INTO runs VALUES (?,?,?,?,?,?)",
-        (
-            CLASSIFICATION,
-            "classification",
-            ", ".join(sorted(models)) or record.settings.model,
-            record.settings.model_dump_json(),
-            run_note(record),
-            len(listed),
-        ),
+        [
+            (
+                version,
+                "classification",
+                ", ".join(sorted(models[version])),
+                record.settings.model_dump_json(),
+                run_note(record),
+                per_run[version],
+            )
+            for version, record in loaded.items()
+            if per_run[version]
+        ],
     )
 
 

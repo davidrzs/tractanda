@@ -54,7 +54,11 @@ def serving_db(path, documents=DOCUMENTS, sections=SECTIONS):
             "personal_data) VALUES (?, '2026-01-01', ?, 'cls', ?, ?, 0)",
             documents,
         )
-        db.executemany("INSERT INTO sections VALUES (?, ?, ?, ?, ?, ?, 0, 0)", sections)
+        db.executemany(
+            "INSERT INTO sections (sha256, position, type, family, first_page, last_page, "
+            "partly_unseen, pages) VALUES (?, ?, ?, ?, ?, ?, 0, 0)",
+            sections,
+        )
         db.commit()
     return path
 

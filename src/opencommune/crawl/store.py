@@ -6,7 +6,9 @@ stored only when its decisions changed).
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
+import fcntl
 import hashlib
 import json
 import logging
@@ -164,6 +166,15 @@ _DOWNLOAD_LOCKS = [threading.Lock() for _ in range(256)]
 _PUBLISH_LOCK = threading.Lock()
 
 
+@contextlib.contextmanager
+def _publishing():
+    """Publication (sidecar, rename, index line) one at a time: among threads through a lock, and
+    among crawl processes running side by side through a lock file in DATA_DIR."""
+    with _PUBLISH_LOCK, (settings.data_dir / "raw-publish.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
 def _download(link, commune, client, polite, index, volatile=(), step: AdapterStep | None = None):
     """`step` is the source's last step: with `capture: html` the link is a decision page."""
     key = canonical_url(link.url, volatile)
@@ -201,7 +212,7 @@ def _download_locked(
             entry = _index_entry(
                 link.url, key, known["sha256"], headers, now, commune.bfs_id, link.adapter
             )
-            with _PUBLISH_LOCK:
+            with _publishing():
                 _index_add(index, entry)
         return None  # never re-download a known document
     storage.require_space(MAX_PDF_BYTES)
@@ -213,7 +224,7 @@ def _download_locked(
     pdf_path = settings.raw_dir / f"{sha}.pdf"
     fetched_at = dt.datetime.now(dt.UTC)
     entry = _index_entry(link.url, key, sha, r.headers, fetched_at, commune.bfs_id, link.adapter)
-    with _PUBLISH_LOCK:
+    with _publishing():
         if pdf_path.exists():
             # same PDF reached through another URL: remember the URL, keep the first sidecar
             part.unlink()
@@ -360,7 +371,7 @@ def _download_page_locked(
     entry = _index_entry(
         link.url, key, sha, r.headers, fetched_at, commune.bfs_id, link.adapter, content_sha
     )
-    with _PUBLISH_LOCK:
+    with _publishing():
         if page_path.exists():
             _index_add(index, entry)
             return None

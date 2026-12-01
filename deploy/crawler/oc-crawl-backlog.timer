@@ -1,9 +1,9 @@
 [Unit]
-Description=Resume archive backlog downloads ten minutes after each pass
+Description=Resume archive backlog downloads two minutes after each pass
 
 [Timer]
 OnBootSec=5min
-OnUnitInactiveSec=10min
+OnUnitInactiveSec=2min
 
 [Install]
 WantedBy=timers.target

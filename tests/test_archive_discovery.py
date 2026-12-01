@@ -88,6 +88,16 @@ def test_embedded_tables_follow_reviewed_details_and_download_all_titles(site):
     assert calls == before
 
 
+def test_a_turn_reads_pages_until_its_time_is_up_not_a_fixed_batch(site):
+    routes, _, run = site
+    for n in range(1, 31):
+        link = f'<a href="?page={n + 1}">Next</a>' if n < 30 else ""
+        routes["/archive" if n == 1 else f"/archive?page={n}"] = html(link)
+    state = run()
+    assert state["discovery"]["pages_this_run"] == 30
+    assert state["discovery"]["unvisited"] == 0
+
+
 def test_pagination_detail_resume_independent_of_pdf_budget(site, monkeypatch):
     routes, calls, run = site
     monkeypatch.setattr(discovery, "PAGE_BATCH", 2)

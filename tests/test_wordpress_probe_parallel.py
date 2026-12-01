@@ -141,7 +141,7 @@ def test_sequential_retry_policy_and_order_remain_unchanged(tmp_path, monkeypatc
     assert calls == [6, 5]
 
 
-def test_limiter_waits_two_seconds_across_same_network_hosts(monkeypatch):
+def test_limiter_waits_two_seconds_across_same_network_hosts(monkeypatch, tmp_path):
     clock = [100.0]
     sleeps = []
 
@@ -149,9 +149,9 @@ def test_limiter_waits_two_seconds_across_same_network_hosts(monkeypatch):
         sleeps.append(seconds)
         clock[0] += seconds
 
-    monkeypatch.setattr(http.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    monkeypatch.setattr(http.time, "time", lambda: clock[0])
     monkeypatch.setattr(http.time, "sleep", sleep)
-    monkeypatch.setattr(http.Politeness, "_network_last", {})
     monkeypatch.setattr(http.Politeness, "_network", lambda self, host: "1.2.3")
     with http.make_client(httpx.MockTransport(lambda request: httpx.Response(200))) as client:
         polite = wp.ScopedPoliteness(client, "1.2.3")

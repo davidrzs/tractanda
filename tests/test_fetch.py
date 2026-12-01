@@ -1,14 +1,25 @@
+import os
+import subprocess
+import sys
 import time
 
 import httpx
+import pytest
 
+from opencommune.config import settings
+from opencommune.crawl import http
 from opencommune.crawl.http import Politeness, RobotsRules
+
+
+@pytest.fixture(autouse=True)
+def own_data_dir(tmp_path, monkeypatch):
+    # the times of the last requests live in DATA_DIR/politeness
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
 
 
 def test_politeness_limits_per_network_not_only_per_host(monkeypatch):
     p = Politeness(httpx.Client(), delay=0.2, user_agent="test")
     monkeypatch.setattr(p, "_network", lambda host: "10.0.0")  # every host on one network
-    Politeness._network_last.clear()
     t = time.monotonic()
     p.wait("https://a.example.ch/x")
     p.wait("https://b.example.ch/y")  # different host, same network: must still wait
@@ -18,7 +29,6 @@ def test_politeness_limits_per_network_not_only_per_host(monkeypatch):
 def test_politeness_hosts_on_different_networks_do_not_wait(monkeypatch):
     p = Politeness(httpx.Client(), delay=0.3, user_agent="test")
     monkeypatch.setattr(p, "_network", lambda host: host)
-    Politeness._network_last.clear()
     t = time.monotonic()
     p.wait("https://a.example.ch/x")
     p.wait("https://b.example.ch/y")
@@ -31,7 +41,6 @@ def test_politeness_threads_on_different_hosts_do_not_serialise(monkeypatch):
 
     p = Politeness(httpx.Client(), delay=0.3, user_agent="test")
     monkeypatch.setattr(p, "_network", lambda host: host)
-    Politeness._network_last.clear()
 
     def twice(host: str) -> None:
         p.wait(f"https://{host}/x")
@@ -51,7 +60,6 @@ def test_host_crawl_delay_does_not_slow_the_rest_of_its_network(monkeypatch):
     one-second cadence."""
     p = Politeness(httpx.Client(), delay=0.1, user_agent="test")
     monkeypatch.setattr(p, "_network", lambda host: "10.0.0")
-    Politeness._network_last.clear()
     p._crawl_delay["slow.example.ch"] = 0.8
     p.wait("https://slow.example.ch/a")  # first request goes out at once
     t = time.monotonic()
@@ -65,7 +73,6 @@ def test_host_crawl_delay_does_not_slow_the_rest_of_its_network(monkeypatch):
 def test_robots_crawl_delay_is_honoured(monkeypatch):
     p = Politeness(httpx.Client(), delay=0.1, user_agent="TractandaBot/0.1")
     monkeypatch.setattr(p, "_network", lambda host: host)
-    Politeness._network_last.clear()
     rules = RobotsRules("User-agent: *\nCrawl-delay: 1\nDisallow: /private\n", "TractandaBot/0.1")
     p._robots["slow.example.ch"] = rules
     p._crawl_delay["slow.example.ch"] = rules.crawl_delay
@@ -76,6 +83,46 @@ def test_robots_crawl_delay_is_honoured(monkeypatch):
     p.wait("https://slow.example.ch/a")
     p.wait("https://slow.example.ch/b")
     assert time.monotonic() - t >= 1.0
+
+
+def test_politeness_holds_across_crawl_processes(monkeypatch, tmp_path):
+    """Crawl processes running side by side keep one cadence per network: a request another
+    process sent counts as if this one had sent it."""
+    other = (
+        "from opencommune.crawl.http import Politeness\n"
+        "p = Politeness(None, delay=30, user_agent='test')\n"
+        "p._network = lambda host: '10.0.0'\n"
+        "p.wait('https://a.example.ch/x')\n"
+    )
+    env = {**os.environ, "DATA_DIR": str(tmp_path)}
+    subprocess.run([sys.executable, "-c", other], env=env, cwd=tmp_path, check=True, timeout=60)
+    p = Politeness(httpx.Client(), delay=30, user_agent="test")
+    monkeypatch.setattr(p, "_network", lambda host: "10.0.0")
+    pauses = []
+    monkeypatch.setattr(http.time, "sleep", pauses.append)
+    p.wait("https://b.example.ch/y")  # another host on the same network
+    assert len(pauses) == 1 and 20 < pauses[0] <= 30
+
+
+def test_a_request_holds_its_network_for_its_own_delay(monkeypatch):
+    """A crawler that paces a network at two seconds keeps that pace when a crawler with a shorter
+    delay runs beside it."""
+    clock = [1000.0]
+    pauses = []
+
+    def sleep(seconds):
+        pauses.append(seconds)
+        clock[0] += seconds
+
+    monkeypatch.setattr(http.time, "time", lambda: clock[0])
+    monkeypatch.setattr(http.time, "sleep", sleep)
+    slow = Politeness(httpx.Client(), delay=2.0, user_agent="test")
+    quick = Politeness(httpx.Client(), delay=1.0, user_agent="test")
+    for p in (slow, quick):
+        monkeypatch.setattr(p, "_network", lambda host: "10.0.0")
+    slow.wait("https://a.example.ch/x")
+    quick.wait("https://b.example.ch/y")  # another host on the same network
+    assert pauses == [2.0]
 
 
 def test_robots_wildcards_and_agent_groups():

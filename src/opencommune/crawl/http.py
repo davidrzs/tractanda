@@ -2,7 +2,7 @@
 
 Etiquette: robots.txt honoured for every URL requested, redirect targets included, and a host whose
 robots.txt answers 5xx is left alone for the run; descriptive User-Agent; one request per second per
-host and per hosting network; Crawl-delay honoured.
+host and per hosting network, across all crawl processes on the machine; Crawl-delay honoured.
 """
 
 from __future__ import annotations
@@ -10,7 +10,9 @@ from __future__ import annotations
 import contextlib
 import datetime as dt
 import email.utils
+import fcntl
 import logging
+import os
 import random
 import re
 import socket
@@ -113,13 +115,48 @@ class RobotsRules:
         return None
 
 
+CLOCK_SKEW_SECONDS = 600.0  # a last request further ahead than this is from a clock set back
+
+
+@contextlib.contextmanager
+def _last_request(name: str):
+    """The file that holds the time of the last request to one host or network, locked. The times
+    live in DATA_DIR/politeness, so that crawl processes running side by side keep to the same
+    limits as the threads of one."""
+    directory = settings.data_dir / "politeness"
+    directory.mkdir(parents=True, exist_ok=True)
+    fd = os.open(directory / re.sub(r"[^A-Za-z0-9.-]", "_", name)[:200], os.O_RDWR | os.O_CREAT)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield fd
+    finally:
+        os.close(fd)  # releases the lock
+
+
+def _read_times(fd: int, now: float) -> tuple[float, float]:
+    """The last request and the time until which it holds the host or network back: a crawler
+    with a longer delay keeps its pace when one with a shorter delay runs beside it."""
+    try:
+        times = [float(t) for t in os.pread(fd, 64, 0).decode().split()]
+    except ValueError:
+        times = []
+    if not times or max(times) > now + CLOCK_SKEW_SECONDS:
+        return 0.0, 0.0
+    return times[0], times[-1]
+
+
+def _write_times(fd: int, last: float, until: float) -> None:
+    data = f"{last!r} {until!r}".encode()
+    os.pwrite(fd, data, 0)
+    os.ftruncate(fd, len(data))
+
+
 class Politeness:
     """Rate limiting per host and per hosting network (/24), plus robots.txt checks.
 
     Many Swiss commune sites share one provider (i-web alone serves hundreds from 195.65.10.0/24);
     limiting per hostname only is how a polite crawler still gets its IP dropped."""
 
-    _network_last: ClassVar[dict[str, float]] = {}  # shared across instances and threads
     _lock: ClassVar[threading.Lock] = threading.Lock()
 
     def __init__(self, client: httpx.Client, delay: float, user_agent: str) -> None:
@@ -127,7 +164,6 @@ class Politeness:
         self.delay = delay
         self.user_agent = user_agent
         self.requests = 0  # every request sent through _send, robots.txt and redirect hops included
-        self._last: dict[str, float] = {}
         self._robots: dict[str, RobotsRules | None] = {}
         self._robots_status: dict[str, str] = {}
         self._robots_locks = defaultdict(threading.RLock)
@@ -147,21 +183,28 @@ class Politeness:
         _check_host_cooldown(url)
         host = urlsplit(url).netloc
         net = self._network(host)
-        # Reserve the next slot under the lock and sleep outside it: a thread waiting on one host
+        # Reserve the next slot under the locks and sleep outside them: a thread waiting on one host
         # must not hold up threads on other hosts and networks. A host's own Crawl-delay is waited
         # out first, without a reservation, so it never stretches the network's one-second cadence.
+        # The host's file is always locked before the network's.
         while True:
-            with self._lock:
-                now = time.monotonic()
+            with (
+                self._lock,
+                _last_request(f"host-{host}") as host_file,
+                _last_request(f"net-{net}") as net_file,
+            ):
+                now = time.time()
                 host_delay = max(self.delay, self._crawl_delay.get(host, 0.0))
-                host_due = self._last.get(host, 0.0) + host_delay
+                host_last, host_until = _read_times(host_file, now)
+                net_last, net_until = _read_times(net_file, now)
+                host_due = max(host_last + host_delay, host_until)
                 if host_due <= now + self.delay:
-                    slot = max(now, host_due, Politeness._network_last.get(net, 0.0) + self.delay)
-                    self._last[host] = slot
-                    Politeness._network_last[net] = slot
+                    slot = max(now, host_due, net_last + self.delay, net_until)
+                    _write_times(host_file, slot, slot + host_delay)
+                    _write_times(net_file, slot, slot + self.delay)
                     break
             time.sleep(min(host_due - now, 5.0))
-        pause = slot - time.monotonic()
+        pause = slot - time.time()
         if pause > 0:
             time.sleep(pause)
         _check_host_cooldown(url)

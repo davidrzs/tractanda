@@ -92,7 +92,6 @@ def site(tmp_path, monkeypatch) -> Site:
     settings.ensure_dirs()
     monkeypatch.setattr(http, "_pause", lambda seconds: None)
     monkeypatch.setattr(http.Politeness, "_network", lambda self, host: host)
-    http.Politeness._network_last.clear()
     return Site()
 
 

@@ -11,7 +11,9 @@ from .sites.nextjs import link_tags as nextjs_links
 from .sites.quicksite import legacy_page_urls, widget_urls
 from .sites.sh_cms import file_node_urls as sh_file_node_urls
 
-PAGE_BATCH = 20
+# A turn reads listing pages until its time slice ends (`--commune-max-minutes`); this bound only
+# keeps one turn finite. At 20 a turn stopped long before its slice where a site asks for a delay.
+PAGE_BATCH = 1000
 MAX_PAGES = 2000
 MAX_DEPTH = 6
 # Long municipal news indexes can exceed 2 MB; keep a finite streaming bound.

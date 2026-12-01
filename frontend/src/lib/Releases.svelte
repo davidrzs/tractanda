@@ -121,7 +121,7 @@
         {width}
         {height}
         viewBox="0 0 {width} {height}"
-        class="block select-none"
+        class="block max-w-full select-none"
         font-size="11"
         role="img"
         aria-label={t.chartLabel

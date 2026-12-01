@@ -5,10 +5,13 @@ normal municipal scope, robots, redirect, PDF validation and navigation limits.
 """
 
 import json
+import logging
 import re
 from contextlib import suppress
 
 from bs4 import BeautifulSoup, Tag
+
+log = logging.getLogger(__name__)
 
 _PUSH = re.compile(r"self\.__next_f\.push\(")
 MAX_DATA_BYTES = 4_000_000
@@ -25,6 +28,10 @@ def link_tags(soup: BeautifulSoup) -> list[Tag]:
         text = script.get_text()
         size += len(text)
         if size > MAX_DATA_BYTES:
+            log.warning(
+                "nextjs: inline script data exceeded %d bytes; remaining scripts skipped",
+                MAX_DATA_BYTES,
+            )
             break
         if script.get("id") == "__NEXT_DATA__":
             with suppress(ValueError, RecursionError):
@@ -68,4 +75,12 @@ def link_tags(soup: BeautifulSoup) -> list[Tag]:
                     records.append(value)
         elif isinstance(node, list):
             records.extend(reversed(node))
+    if records:
+        log.warning(
+            "nextjs: hydration traversal stopped early (%d nodes, %d links; caps %d/%d)",
+            visited,
+            len(tags),
+            MAX_NODES,
+            MAX_LINKS,
+        )
     return tags

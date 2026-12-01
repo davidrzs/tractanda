@@ -1,6 +1,7 @@
 //! One question: the model run with its limits, the steps sent to the page as they happen, the
 //! answer, and what is kept of it.
 
+use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -9,7 +10,7 @@ use rig_agent::agent::{
     HookContext, OutcomeAction, OutcomeEvent,
 };
 use rig_agent::completion::PromptError;
-use rig_core::effect::EffectKind;
+use rig_core::effect::{EffectId, EffectKind};
 use serde_json::{Map, Value, json};
 use tokio::sync::mpsc;
 
@@ -74,6 +75,8 @@ struct Tally {
     pending_chars: u64,
     /// Characters of all tool results the model has read in this question.
     result_chars: u64,
+    /// Notes for tool calls whose arguments were capped in `on_dispatch`, appended in `on_outcome`.
+    capped: HashMap<EffectId, String>,
 }
 
 /// The run's checks: before each model call, after each response, before each tool call.
@@ -90,45 +93,59 @@ impl Guard {
     }
 }
 
-/// Lower `key` of `args` to `max` when it is above it; whether it changed.
-fn cap(args: &mut Map<String, Value>, key: &str, max: u64) -> bool {
+/// Lower `key` of `args` to `max` when it is above it; record the cap in `notes` when it changed.
+fn cap(args: &mut Map<String, Value>, key: &str, max: u64, notes: &mut Vec<String>) -> bool {
     match args.get(key).and_then(Value::as_u64) {
         Some(n) if n > max => {
             args.insert(key.to_string(), json!(max));
+            notes.push(format!("{key} capped from {n} to {max}"));
             true
         }
         _ => false,
     }
 }
 
-/// A tool call's arguments with the chatbot's smaller maxima, when they differ: a search may ask
-/// for at most 30 documents and 2 pages each (about 45,000 characters), a page reading for at most
-/// 5 pages. A whole question stays at a few cents even when each of its searches is that large.
-fn smaller(tool: &str, args: &Value) -> Option<Value> {
+/// A tool call's arguments with the chatbot's smaller maxima, when they differ, plus a short note
+/// for the model: a search may ask for at most 30 documents and 2 pages each (about 45,000
+/// characters), a page reading for at most 5 pages. A whole question stays at a few cents even
+/// when each of its searches is that large.
+fn smaller(tool: &str, args: &Value) -> Option<(Value, String)> {
     let mut args = args.clone();
     let map = args.as_object_mut()?;
+    let mut notes = Vec::new();
     let changed = match tool {
         "search_text" => {
-            cap(map, "limit", 30)
-                | cap(map, "pages_per_document", 2)
-                | cap(map, "commune_facets", 50)
-                | cap(map, "offset", 200)
+            cap(map, "limit", 30, &mut notes)
+                | cap(map, "pages_per_document", 2, &mut notes)
+                | cap(map, "commune_facets", 50, &mut notes)
+                | cap(map, "offset", 200, &mut notes)
         }
-        "search_documents" => cap(map, "limit", 30) | cap(map, "offset", 200),
+        "search_documents" => {
+            cap(map, "limit", 30, &mut notes) | cap(map, "offset", 200, &mut notes)
+        }
         "read_pages" => {
             let from = map.get("from").and_then(Value::as_u64).unwrap_or(1);
             let last = from.saturating_add(MAX_PAGES_PER_CALL - 1);
             // without `to` the tool reads ten pages
             if map.get("to").and_then(Value::as_u64).is_none() {
                 map.insert("to".to_string(), json!(last));
+                notes.push(format!(
+                    "read_pages capped to pages {from}-{last} (at most {MAX_PAGES_PER_CALL} per call)"
+                ));
                 true
             } else {
-                cap(map, "to", last)
+                cap(map, "to", last, &mut notes)
             }
         }
         _ => false,
     };
-    changed.then_some(args)
+    changed.then(|| {
+        let note = format!(
+            "[Note: arguments were capped for this call ({}).]",
+            notes.join(", ")
+        );
+        (args, note)
+    })
 }
 
 /// Pages a `read_pages` call reads (the tool reads 10 from `from` without a `to`).
@@ -189,6 +206,12 @@ impl AgentHook for Guard {
             return OutcomeAction::proceed();
         }
         if let Some(result) = event.tool_result() {
+            let cap_note = self
+                .tally
+                .lock()
+                .expect("not poisoned")
+                .capped
+                .remove(&event.id);
             let text: String = result
                 .output()
                 .as_content()
@@ -214,7 +237,14 @@ impl AgentHook for Guard {
                 cut.push_str(
                     "\n[The result is cut here: narrow the search with a commune, a canton or a year.]",
                 );
+                if let Some(note) = cap_note {
+                    cut.push('\n');
+                    cut.push_str(&note);
+                }
                 return OutcomeAction::rewrite_tool_result(&event, cut);
+            }
+            if let Some(note) = cap_note {
+                return OutcomeAction::rewrite_tool_result(&event, format!("{text}\n{note}"));
             }
         }
         OutcomeAction::proceed()
@@ -225,8 +255,12 @@ impl AgentHook for Guard {
             return DispatchAction::proceed();
         };
         let asked: Value = serde_json::from_str(args).unwrap_or(Value::Null);
-        let smaller = smaller(name, &asked);
-        let args = smaller.clone().unwrap_or(asked);
+        let capped = smaller(name, &asked);
+        let (smaller_args, cap_note) = match capped {
+            Some((a, n)) => (Some(a), Some(n)),
+            None => (None, None),
+        };
+        let args = smaller_args.clone().unwrap_or(asked);
         {
             let mut tally = self.tally.lock().expect("not poisoned");
             tally.tool_calls += 1;
@@ -244,13 +278,16 @@ impl AgentHook for Guard {
                 }
                 tally.pages = pages;
             }
+            if let Some(note) = cap_note {
+                tally.capped.insert(event.id, note);
+            }
             tally.steps.push(json!({"tool": name, "args": args}));
         }
         let _ = self.events.try_send(Event::Step {
             tool: name.clone(),
             args: args.clone(),
         });
-        match smaller {
+        match smaller_args {
             Some(args) => DispatchAction::rewrite_tool_args(event.kind, args),
             None => DispatchAction::proceed(),
         }
@@ -388,22 +425,26 @@ mod tests {
     #[test]
     fn searches_and_readings_are_made_smaller_and_pages_never_overflow() {
         let args = json!({"q": "x", "limit": 50, "pages_per_document": 20, "commune_facets": 3000});
+        let (capped, note) = smaller("search_text", &args).expect("search_text capped");
         assert_eq!(
-            smaller("search_text", &args),
-            Some(json!({"q": "x", "limit": 30, "pages_per_document": 2, "commune_facets": 50}))
+            capped,
+            json!({"q": "x", "limit": 30, "pages_per_document": 2, "commune_facets": 50})
         );
+        assert!(note.contains("limit capped from 50 to 30"));
+        assert!(note.contains("pages_per_document capped from 20 to 2"));
+        assert!(note.contains("commune_facets capped from 3000 to 50"));
         assert_eq!(
             smaller("search_text", &json!({"q": "x", "limit": 20})),
             None
         );
-        assert_eq!(
-            smaller("read_pages", &json!({"sha256": "a", "from": 3, "to": 40})),
-            Some(json!({"sha256": "a", "from": 3, "to": 7}))
-        );
-        assert_eq!(
-            smaller("read_pages", &json!({"sha256": "a", "from": 3})),
-            Some(json!({"sha256": "a", "from": 3, "to": 7}))
-        );
+        let (capped, note) =
+            smaller("read_pages", &json!({"sha256": "a", "from": 3, "to": 40})).expect("capped");
+        assert_eq!(capped, json!({"sha256": "a", "from": 3, "to": 7}));
+        assert!(note.contains("to capped from 40 to 7"));
+        let (capped, note) =
+            smaller("read_pages", &json!({"sha256": "a", "from": 3})).expect("capped");
+        assert_eq!(capped, json!({"sha256": "a", "from": 3, "to": 7}));
+        assert!(note.contains("pages 3-7"));
         assert_eq!(pages(&json!({"from": 3, "to": 7})), 5);
         assert_eq!(pages(&json!({"from": 9, "to": 2})), 1);
         assert_eq!(pages(&json!({"from": 1})), 10);

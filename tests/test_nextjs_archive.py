@@ -69,3 +69,20 @@ def test_malformed_and_non_data_scripts_are_ignored():
     html += flight('1:I["module"]\n2:T5,hello\n3:{broken}\n')
     html += '<script>self.__next_f.push([1,"1:{}"] + invoke())</script>'
     assert link_tags(parse_html(html)) == []
+
+
+def test_truncation_caps_log_warnings(monkeypatch, caplog):
+    from opencommune.crawl.sites import nextjs
+
+    monkeypatch.setattr(nextjs, "MAX_LINKS", 2)
+    row = "1:" + json.dumps([{"href": f"/doc-{i}.pdf"} for i in range(5)]) + "\n"
+    with caplog.at_level("WARNING", logger=nextjs.__name__):
+        tags = link_tags(parse_html(flight(row)))
+    assert len(tags) == 2
+    assert any("hydration traversal stopped early" in rec.message for rec in caplog.records)
+
+    caplog.clear()
+    monkeypatch.setattr(nextjs, "MAX_DATA_BYTES", 20)
+    with caplog.at_level("WARNING", logger=nextjs.__name__):
+        link_tags(parse_html(flight(row)))
+    assert any("inline script data exceeded" in rec.message for rec in caplog.records)

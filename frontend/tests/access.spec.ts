@@ -38,9 +38,9 @@ test('coverage counts, hatching, map captions and empty commune pages', async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator('.access-notice summary').click();
   await page.screenshot({ path: 'test-results/access-commune-mobile.png', fullPage: true });
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
-  ).toBeTruthy();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBeTruthy();
   await page.goto('/de/gemeinden/2');
   await page.locator('.access-notice summary').click();
   await expect(page.locator('.access-notice')).toContainText('begrenzt zurzeit die Anfragen');
@@ -88,9 +88,9 @@ test('about page keeps language, explains limits and offers email contact', asyn
     await expect(page.locator('.about-page')).toContainText('David Zollikofer');
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  expect(
-    await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
-  ).toBeTruthy();
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    .toBeTruthy();
   await page.screenshot({ path: 'test-results/about-mobile.png', fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/de/ueber-uns');

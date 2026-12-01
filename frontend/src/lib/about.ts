@@ -34,7 +34,7 @@ export const about = {
     llms: 'Kurzbeschreibung für KI-Agenten (llms.txt)',
     versionsTitle: 'Versionen',
     versions:
-      'Die Daten wachsen mit jeder Version. Eine Version ist ein fester Stand, wie ihn die Website zeigt; wer die Daten zitiert, nennt die Version. Die Fläche zeigt alle Dateien, die der Crawler bisher heruntergeladen hat, auch solche, die noch nicht eingeordnet und deshalb noch nicht im Archiv sind.',
+      'Die Daten wachsen mit jeder Version. Eine Version ist ein fester Stand, wie ihn die Website zeigt; wer mit den Daten arbeitet, hält die Version fest. Die Fläche zeigt alle Dateien, die der Crawler bisher heruntergeladen hat, auch solche, die noch nicht eingeordnet und deshalb noch nicht im Archiv sind.',
     current: 'Aktuelle Version',
     downloaded: 'Heruntergeladene Dateien',
     listed: 'Dokumente im Archiv',
@@ -87,7 +87,7 @@ export const about = {
     llms: 'Description courte pour les agents IA (llms.txt)',
     versionsTitle: 'Versions',
     versions:
-      'Les données s’enrichissent à chaque version. Une version est un état fixe, tel que le site le présente ; pour citer les données, indiquez la version. La surface montre tous les fichiers téléchargés jusqu’ici par le robot, y compris ceux qui ne sont pas encore classés et ne figurent donc pas encore dans les archives.',
+      'Les données s’enrichissent à chaque version. Une version est un état fixe, tel que le site le présente ; si vous travaillez avec les données, notez la version. La surface montre tous les fichiers téléchargés jusqu’ici par le robot, y compris ceux qui ne sont pas encore classés et ne figurent donc pas encore dans les archives.',
     current: 'Version actuelle',
     downloaded: 'Fichiers téléchargés',
     listed: 'Documents dans les archives',
@@ -140,7 +140,7 @@ export const about = {
     llms: 'Descrizione breve per agenti IA (llms.txt)',
     versionsTitle: 'Versioni',
     versions:
-      'I dati crescono a ogni versione. Una versione è uno stato fisso, come lo mostra il sito; chi cita i dati indica la versione. L’area mostra tutti i file scaricati finora dal crawler, anche quelli non ancora classificati e quindi non ancora presenti nell’archivio.',
+      'I dati crescono a ogni versione. Una versione è uno stato fisso, come lo mostra il sito; chi lavora con i dati ne annota la versione. L’area mostra tutti i file scaricati finora dal crawler, anche quelli non ancora classificati e quindi non ancora presenti nell’archivio.',
     current: 'Versione attuale',
     downloaded: 'File scaricati',
     listed: 'Documenti nell’archivio',
@@ -193,7 +193,7 @@ export const about = {
     llms: 'Short description for AI agents (llms.txt)',
     versionsTitle: 'Versions',
     versions:
-      'The data grows with each version. A version is a fixed state, as the website shows it; when citing the data, name the version. The shaded area shows every file the crawler has downloaded so far, including those not yet classified and therefore not yet in the archive.',
+      'The data grows with each version. A version is a fixed state, as the website shows it; when working with the data, note the version. The shaded area shows every file the crawler has downloaded so far, including those not yet classified and therefore not yet in the archive.',
     current: 'Current version',
     downloaded: 'Files downloaded',
     listed: 'Documents in the archive',

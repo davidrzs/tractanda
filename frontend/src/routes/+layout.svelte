@@ -9,6 +9,7 @@
   import { onMount } from 'svelte';
   import { copy, href, type Lang } from '$lib/i18n';
   import { release } from '$lib/release';
+  import { CITE } from '$lib/cite';
   let { children } = $props();
   let lang = $derived((page.params.lang || 'de') as Lang);
   let t = $derived(copy[lang]);
@@ -110,6 +111,7 @@
           href="https://www.davidrzs.com/">David Zollikofer</a
         >
       </p>
+      <p class="cite-line">{t.citeAs} {CITE.lead} <i>{CITE.title}</i> {CITE.tail}</p>
       <p>{t.disclaimer}</p>
     </div>
     <ul class="space-y-1.5 sm:text-right">

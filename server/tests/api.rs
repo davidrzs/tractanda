@@ -10,7 +10,7 @@ use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode, header};
-use opencommune_server::site::Site;
+use opencommune_server::site::{CITATION, Site};
 use opencommune_server::usage::Usage;
 use opencommune_server::{AppState, app, db};
 use serde_json::{Value, json};
@@ -1595,6 +1595,7 @@ async fn robots_sitemap_and_llms_txt() {
             .starts_with("text/markdown")
     );
     assert!(llms.starts_with("# Tractanda\n\n> Open archive"));
+    assert!(llms.contains(&format!("Please cite it as: {CITATION}\n")));
     assert!(llms.contains("The archive lists 5 documents from 2 communes, each classified"));
     assert!(llms.contains("[MCP server](https://example.test/mcp)"));
     assert!(llms.contains("`search_documents`"));
@@ -2392,6 +2393,7 @@ async fn mcp_searches_and_reads_the_text_as_the_api_does() {
     assert!(instructions.contains("search_text, then read the pages around a hit with read_pages"));
     assert!(instructions.contains("machine-extracted"));
     assert!(instructions.contains("full-width brackets (U+FF3B and U+FF3D, not ASCII [ ])"));
+    assert!(instructions.ends_with(&format!("cite it as: {CITATION}")));
 
     // without an index both tools answer with an error that says so
     let f = fixture(false).await;

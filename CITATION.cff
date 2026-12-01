@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use Tractanda, please cite it as below."
+type: dataset
+title: "Tractanda: An open archive of documents published by Swiss municipalities"
+authors:
+  - family-names: Zollikofer
+    given-names: David
+date-released: 2026-11-17
+url: "https://www.tractanda.ch"
+repository-code: "https://github.com/davidrzs/tractanda"
+license: CC0-1.0
+keywords:
+  - Switzerland
+  - municipalities
+  - local government
+  - citizens' assemblies
+  - open data

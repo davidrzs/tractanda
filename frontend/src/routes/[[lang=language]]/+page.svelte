@@ -1,6 +1,7 @@
 <script lang="ts">
   import { copy, href, fmt, type Lang } from '$lib/i18n';
   import { DATASET_URL, MCP_COMMAND, SOURCE_URL, docs, start } from '$lib/copy/start';
+  import { BIBTEX, CITATION, CITE } from '$lib/cite';
   import { canton as cantonTexts } from '$lib/copy/canton';
   import { commune as communeTexts } from '$lib/copy/commune';
   import { askCopy } from '$lib/copy/ask';
@@ -62,16 +63,22 @@
   // every canton's page, in the federal order ("Canton de", "Canton d’" would sort French names apart)
   let cantonNames = $derived(Object.entries(communeTexts[lang].cantons));
 
-  let copied = $state(false);
-  function copyCommand() {
+  // which text was just copied: the MCP command, the reference or its BibTeX
+  let copied = $state<'command' | 'reference' | 'bibtex' | null>(null);
+  function copyText(text: string, what: 'command' | 'reference' | 'bibtex') {
     navigator.clipboard
-      ?.writeText(MCP_COMMAND)
+      ?.writeText(text)
       .then(() => {
-        copied = true;
-        setTimeout(() => (copied = false), 1500);
+        copied = what;
+        setTimeout(() => (copied = null), 1500);
       })
       .catch(() => {});
   }
+  // the reference as text and as BibTeX
+  let references = $derived([
+    { what: 'reference' as const, text: CITATION, label: s.citeCopyLabel, name: s.copy },
+    { what: 'bibtex' as const, text: BIBTEX, label: s.bibtexLabel, name: 'BibTeX' }
+  ]);
 
   // the film plays muted in a loop, and stays still for people who ask for less motion
   let film = $state<HTMLVideoElement>();
@@ -301,12 +308,34 @@
       <code class="min-w-0 overflow-x-auto py-1 whitespace-nowrap">{MCP_COMMAND}</code>
       <button
         type="button"
-        onclick={copyCommand}
+        onclick={() => copyText(MCP_COMMAND, 'command')}
         aria-label={s.copyLabel}
         class="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 font-sans text-xs text-zinc-400 outline-none hover:bg-zinc-800 hover:text-white focus-visible:ring-2 focus-visible:ring-zinc-400"
-        ><Copy class="size-3.5" aria-hidden="true" />{copied ? s.copied : s.copy}</button
+        ><Copy class="size-3.5" aria-hidden="true" />{copied === 'command'
+          ? s.copied
+          : s.copy}</button
       >
-      <span class="sr-only" aria-live="polite">{copied ? s.copied : ''}</span>
     </div>
+    <p id="zitieren" class="mt-6 scroll-mt-6 text-sm text-muted-foreground">{s.citeLabel}</p>
+    <div
+      class="mt-2 flex flex-col gap-1 rounded-lg border border-border bg-white py-2 pr-2 pl-4 text-sm sm:flex-row sm:items-start sm:justify-between sm:gap-3"
+    >
+      <p class="reference py-1 leading-6 text-zinc-800">
+        {CITE.lead} <i>{CITE.title}</i>
+        {CITE.tail}
+      </p>
+      <div class="flex shrink-0 gap-1">
+        {#each references as b (b.what)}<button
+            type="button"
+            onclick={() => copyText(b.text, b.what)}
+            aria-label={b.label}
+            class="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-zinc-500 outline-none hover:bg-zinc-100 hover:text-zinc-900 focus-visible:ring-2 focus-visible:ring-zinc-400"
+            ><Copy class="size-3.5" aria-hidden="true" />{copied === b.what
+              ? s.copied
+              : b.name}</button
+          >{/each}
+      </div>
+    </div>
+    <span class="sr-only" aria-live="polite">{copied ? s.copied : ''}</span>
   </div>
 </section>

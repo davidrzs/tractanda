@@ -15,6 +15,14 @@ test('map, commune navigation, document list, original sources and language cont
   await expect(page.locator('.coverage-count')).toContainText(
     'Gemeinden mit gesammelten Dokumenten'
   );
+  // how to cite Tractanda: on the start page with a copy as BibTeX, and in every footer
+  await expect(page.locator('#zitieren + div .reference')).toContainText(
+    'Zollikofer, D. (2026). Tractanda: An open archive of documents published by Swiss municipalities [Data set]. https://www.tractanda.ch'
+  );
+  await expect(
+    page.getByRole('button', { name: 'Zitierangabe als BibTeX kopieren' })
+  ).toBeVisible();
+  await expect(page.locator('.site-footer .cite-line')).toContainText('Zitieren als: Zollikofer');
   await page.screenshot({ path: 'test-results/home-desktop.png', fullPage: true });
   await page.getByLabel('Gemeinde finden').fill('Wetzikon');
   await page.locator('.suggestions a').first().click();
@@ -39,6 +47,7 @@ test('map, commune navigation, document list, original sources and language cont
   await page.getByRole('link', { name: 'IT', exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('lang', 'it');
   await expect(page.getByLabel('Parte', { exact: true })).toBeVisible();
+  await expect(page.locator('.site-footer .cite-line')).toContainText('Come citare: Zollikofer');
   await page.goto('/de/suche');
   await expect(page.locator('.document-row .communes').first()).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });

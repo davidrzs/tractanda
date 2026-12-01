@@ -9,7 +9,7 @@ use serde_json::json;
 use crate::AppState;
 use crate::db::pages;
 use crate::error::ApiError;
-use crate::site::{Lang, Page, canton_name, canton_path, date, escape};
+use crate::site::{CITATION, Lang, Page, canton_name, canton_path, date, escape};
 
 const SOURCE: &str = "https://github.com/davidrzs/tractanda";
 const DATASET: &str = "https://huggingface.co/datasets/davidrzs/tractanda";
@@ -82,8 +82,8 @@ pub async fn llms(State(state): State<AppState>) -> Result<Response, ApiError> {
          > Open archive of the documents Swiss municipalities publish on their websites: minutes, \
          decisions, budgets, accounts, vote results and other papers of communal assemblies, \
          parliaments and councils. Each file is listed once, with its title and a link to the \
-         original on the commune's website. Free to use under CC0 1.0; a citation \
-         (\"Tractanda, {base}\") is appreciated.\n\n\
+         original on the commune's website. Free to use under CC0 1.0. Please cite it as: \
+         {CITATION}\n\n\
          The archive lists {} documents from {} communes, each classified by a language model: \
          its title and body as printed, the kind of body, its date and years, its languages and \
          its sections (minutes, decisions, vote results, budget, accounts and others) with their \

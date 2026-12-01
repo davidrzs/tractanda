@@ -51,7 +51,10 @@ export const start = {
     mcpLabel: 'Das Archiv als MCP-Server in Claude Code einbinden:',
     copy: 'Kopieren',
     copied: 'Kopiert',
-    copyLabel: 'Befehl kopieren'
+    copyLabel: 'Befehl kopieren',
+    citeLabel: 'Wer Tractanda nutzt, zitiert bitte:',
+    citeCopyLabel: 'Zitierangabe kopieren',
+    bibtexLabel: 'Zitierangabe als BibTeX kopieren'
   },
   fr: {
     pageTitle: 'Les documents des communes suisses',
@@ -94,7 +97,10 @@ export const start = {
     mcpLabel: 'Ajouter les archives comme serveur MCP dans Claude Code\u00a0:',
     copy: 'Copier',
     copied: 'Copié',
-    copyLabel: 'Copier la commande'
+    copyLabel: 'Copier la commande',
+    citeLabel: 'Merci de citer Tractanda si vous l’utilisez\u00a0:',
+    citeCopyLabel: 'Copier la référence',
+    bibtexLabel: 'Copier la référence en BibTeX'
   },
   it: {
     pageTitle: 'I documenti dei comuni svizzeri',
@@ -137,7 +143,10 @@ export const start = {
     mcpLabel: 'Aggiungere l’archivio come server MCP in Claude Code:',
     copy: 'Copia',
     copied: 'Copiato',
-    copyLabel: 'Copia il comando'
+    copyLabel: 'Copia il comando',
+    citeLabel: 'Chi utilizza Tractanda è pregato di citarlo:',
+    citeCopyLabel: 'Copia il riferimento',
+    bibtexLabel: 'Copia il riferimento in BibTeX'
   },
   en: {
     pageTitle: 'The documents of Swiss municipalities',
@@ -180,6 +189,9 @@ export const start = {
     mcpLabel: 'Add the archive as an MCP server in Claude Code:',
     copy: 'Copy',
     copied: 'Copied',
-    copyLabel: 'Copy the command'
+    copyLabel: 'Copy the command',
+    citeLabel: 'If you use Tractanda, please cite it:',
+    citeCopyLabel: 'Copy the reference',
+    bibtexLabel: 'Copy the reference as BibTeX'
   }
 } satisfies Record<Lang, Record<string, string | string[]>>;

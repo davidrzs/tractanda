@@ -1,0 +1,13 @@
+{
+ "completion_window": "24h",
+ "dpi": 75,
+ "jpeg_quality_first_then_if_too_large": [
+  75,
+  50
+ ],
+ "max_pages": 500,
+ "max_patches": 2500,
+ "max_request_bytes": 100000000,
+ "model": "gpt-6-luna",
+ "store": false
+}

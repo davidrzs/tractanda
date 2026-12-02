@@ -3,8 +3,9 @@
 `prepare` renders what the catalogue holds and has no answer for the prompt version yet, so the
 first run, a retry and next month's new documents are the same step. `drive` sends the rendered
 files, stores what comes back, and stops sending when answers are poor, a batch fails or the cost
-passes the limit. A document is never sent again once it has an answer; one that keeps failing
-stops after MAX_FAILURES failures.
+passes the limit. `direct` sends them one request at a time instead, at once and at the standard
+price, for a few thousand documents that should not wait up to a day for a batch. A document is
+never sent again once it has an answer; one that keeps failing stops after MAX_FAILURES failures.
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ from pathlib import Path
 import httpx
 
 from . import record as records
-from .batch_api import FINISHED, BatchAPI, cost, input_name, parse_line
+from .batch_api import FINISHED, BatchAPI, Outcome, cost, input_name, parse_line
 from .record import PromptRecord
 from .render import Rendered, document_request, render_all
 from .store import Store
@@ -45,6 +46,9 @@ SEND_ROUND = 240  # files sent before the results are looked at again
 MIN_OUTCOMES = 200  # fewer say too little to stop on answer quality or on a projection
 USABLE_SHARE = 0.95
 POLL_SECONDS = 300
+DIRECT_WORKERS = 16  # requests at once outside a batch
+# A request outside a batch costs the standard price, twice the batch price (OpenAI, 2026-11).
+DIRECT_PRICE_FACTOR = 2
 # Planning figures for the expected cost, measured on 215,530 answers of classify-65e415a748e2:
 # each page label adds about 12 input tokens and an answer has 511 output tokens on average.
 LABEL_TOKENS, ANSWER_TOKENS = 12, 511
@@ -261,34 +265,106 @@ def store_results(store: Store, api: BatchAPI, paths: Paths, job: str, batch: di
     archive.chmod(0o600)
     with store.transaction():
         for line in lines:
-            outcome = parse_line(line)
-            request = store.request(job, outcome.sha256)
-            if outcome.answer is not None:
-                store.add_answer(
-                    outcome.sha256,
-                    version,
-                    job,
-                    outcome.answer,
-                    outcome.usage,
-                    model=outcome.model,
-                    **request,
-                )
-            else:
-                store.add_failure(
-                    outcome.sha256,
-                    version,
-                    job,
-                    "request",
-                    outcome.reason or "no answer",
-                    outcome.detail,
-                    outcome.usage,
-                )
+            _store_outcome(store, version, job, parse_line(line))
         store.mark(batch["id"], "fetched_at")
     api.delete_files(batch)
     store.mark(batch["id"], "cleaned_at")
     if batch["status"] == "failed":
         log.error("batch %s failed: %s", batch["id"], batch.get("errors"))
     return batch["status"] == "failed"
+
+
+def _store_outcome(store: Store, version: str, job: str, outcome: Outcome) -> None:
+    if outcome.answer is not None:
+        store.add_answer(
+            outcome.sha256,
+            version,
+            job,
+            outcome.answer,
+            outcome.usage,
+            model=outcome.model,
+            **store.request(job, outcome.sha256),
+        )
+    else:
+        store.add_failure(
+            outcome.sha256,
+            version,
+            job,
+            "request",
+            outcome.reason or "no answer",
+            outcome.detail,
+            outcome.usage,
+        )
+
+
+def direct(
+    store: Store,
+    api: BatchAPI,
+    paths: Paths,
+    record: PromptRecord,
+    job: str,
+    max_usd: float,
+    workers: int = DIRECT_WORKERS,
+) -> None:
+    """Send the job's requests one at a time, `workers` at once, outside a batch, and store each
+    result as it comes. The raw results are kept like a batch's, and a file whose requests are all
+    back counts as a fetched batch named direct-<job>-<file>, so `drive` and `prepare` see it done.
+    Stops on the same grounds as `drive`, at the standard price."""
+    version = record.version
+    if store.job_version(job) != version:
+        raise ValueError(f"job {job} does not belong to {version}")
+    sizes = store.file_sizes(job)
+    requests = sum(size[0] for size in sizes.values())
+    expected = expected_usd(store, record, job) * DIRECT_PRICE_FACTOR
+    log.info("job %s: %d requests, sent directly, expected USD %.2f", job, requests, expected)
+    if expected > max_usd:
+        raise RuntimeError(f"the expected cost of USD {expected:.2f} is above the limit")
+    inputs = paths.inputs(job)
+    paths.outputs.mkdir(mode=0o700, parents=True, exist_ok=True)
+    sent = store.batches(job)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for file in sorted(f for f in sizes if f not in sent):
+            path = inputs / input_name(file)
+            answered = store.answered(version)
+            lines = [
+                line
+                for line in path.read_text().splitlines()
+                if json.loads(line)["custom_id"] not in answered
+            ]
+            archive = paths.outputs / f"direct-{job}-{file:04d}.jsonl.gz"
+            futures = [pool.submit(api.respond, line) for line in lines]
+            stop = None
+            with gzip.open(archive, "at") as stream:
+                archive.chmod(0o600)
+                for future in as_completed(futures):
+                    if future.cancelled():
+                        continue  # never sent: the limit was reached first
+                    result = future.result()
+                    stream.write(result + "\n")
+                    with store.transaction():
+                        _store_outcome(store, version, job, parse_line(result))
+                    spent = cost(record.settings.model, *store.usage(version, job))
+                    spent *= DIRECT_PRICE_FACTOR
+                    good, seen = store.outcome_counts(version, job)
+                    projected = spent / seen * requests if seen else 0.0
+                    if seen % 100 == 0:
+                        log.info(
+                            "%d of %d back, %d usable, USD %.2f spent", seen, requests, good, spent
+                        )
+                    stop = stop or decide(spent, projected, good, seen, max_usd, False)
+                    if stop:
+                        for waiting in futures:
+                            waiting.cancel()
+            if stop:
+                log.warning("sending no more: %s", stop)
+                return
+            name = f"direct-{job}-{file:04d}"
+            store.add_batch(job, file, name)
+            store.mark(name, "fetched_at")
+            store.mark(name, "cleaned_at")
+            path.unlink()
+    good, seen = store.outcome_counts(version, job)
+    log.info("job %s: all %d back, %d usable", job, seen, good)
 
 
 def drive(

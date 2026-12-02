@@ -364,3 +364,84 @@ def test_drive_refuses_to_start_when_an_unsent_file_is_missing(store, paths, tmp
     with pytest.raises(RuntimeError, match="1 unsent input files are missing"):
         jobs.drive(store, api, paths, record.load(VERSION), "cls-1", max_usd=10, poll=0)
     assert api.sent == []
+
+
+# --- direct -----------------------------------------------------------------------------------
+
+
+class FakeDirectAPI:
+    """Answers each request at once, as the Responses API would outside a batch."""
+
+    def __init__(self, usage=None):
+        self.usage = usage or {"input_tokens": 1000, "output_tokens": 100}
+        self.sent = []
+
+    def respond(self, line):
+        sha = json.loads(line)["custom_id"]
+        self.sent.append(sha)
+        return answer_line(sha, self.usage)
+
+
+def test_direct_sends_each_request_once_and_counts_its_files_as_back(
+    store, paths, tmp_path, monkeypatch
+):
+    small_files(monkeypatch)
+    prepare(store, paths, tmp_path)
+    api = FakeDirectAPI()
+    jobs.direct(store, api, paths, record.load(VERSION), "cls-1", max_usd=10, workers=4)
+    assert sorted(api.sent) == SHAS
+    assert store.answered(VERSION) == set(SHAS)
+    assert store.open_jobs(VERSION) == []
+    assert not list(paths.inputs("cls-1").glob("input-*"))
+    assert len(list(paths.outputs.glob("direct-cls-1-*.jsonl.gz"))) == 30
+    # drive and a second direct find nothing left to send
+    batch_api = FakeBatchAPI()
+    jobs.drive(store, batch_api, paths, record.load(VERSION), "cls-1", max_usd=10, poll=0)
+    jobs.direct(store, api, paths, record.load(VERSION), "cls-1", max_usd=10)
+    assert batch_api.sent == [] and len(api.sent) == 30
+
+
+def test_direct_stops_at_the_limit_and_keeps_what_came(store, paths, tmp_path, monkeypatch):
+    small_files(monkeypatch)
+    prepare(store, paths, tmp_path)
+    api = FakeDirectAPI(usage={"input_tokens": 200_000_000, "output_tokens": 0})
+    jobs.direct(store, api, paths, record.load(VERSION), "cls-1", max_usd=10, workers=1)
+    assert store.answered(VERSION) == {SHAS[0]}
+    assert store.open_jobs(VERSION) == ["cls-1"]  # the rest stays open for drive or direct
+    assert len(jobs.open_documents(rows(), store, VERSION)) == 29
+
+
+def test_a_direct_request_waits_while_openai_is_busy_and_reads_like_a_batch_line(monkeypatch):
+    monkeypatch.setattr("opencommune.classify.batch_api.RETRY_SECONDS", 0)
+    replies = iter(
+        [
+            httpx.Response(429, json={"error": {"code": "rate_limit_exceeded"}}),
+            httpx.Response(503, json={"error": {"code": "server_is_overloaded"}}),
+            httpx.Response(200, json=json.loads(answer_line("ab", {}))["response"]["body"]),
+            httpx.Response(400, json={"error": {"code": "invalid_image"}}),
+        ]
+    )
+    paths_called = []
+
+    def handler(request):
+        paths_called.append(request.url.path)
+        assert json.loads(request.content) == {"model": "m"}
+        return next(replies)
+
+    client = httpx.Client(
+        base_url="https://api.openai.com/v1", transport=httpx.MockTransport(handler)
+    )
+    line = json.dumps(
+        {"custom_id": "ab", "method": "POST", "url": "/v1/responses", "body": {"model": "m"}}
+    )
+    api = BatchAPI(client)
+    assert parse_line(api.respond(line)).answer == {"ok": 1}
+    assert paths_called == ["/v1/responses"] * 3
+    assert parse_line(api.respond(line)).reason == "invalid_image"  # not tried again
+    assert len(paths_called) == 4
+
+    def down(request):
+        raise httpx.ConnectError("no route")
+
+    client = httpx.Client(base_url="https://api.openai.com/v1", transport=httpx.MockTransport(down))
+    assert parse_line(BatchAPI(client).respond(line)).reason == "ConnectError"

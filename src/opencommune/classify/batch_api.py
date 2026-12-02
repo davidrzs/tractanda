@@ -2,12 +2,15 @@
 
 Uploaded files hold page images, so none stays at OpenAI longer than its batch needs it: a file is
 deleted when its batch cannot be created, and all of a batch's files once its results are stored.
+A request can also go to the Responses API at once (`respond`), outside a batch; its result reads
+like a line of a batch's output file.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -20,6 +23,9 @@ BASE_URL = "https://api.openai.com/v1"
 PRICES = {"gpt-6-luna": (0.05, 0.25)}
 FINISHED = frozenset({"completed", "expired", "failed", "cancelled"})
 FIND_PAGES = 20  # pages of 100 batches, newest first, searched for batches a crash lost track of
+# A request sent outside a batch is tried this often when OpenAI is busy (429, 5xx) or the
+# connection fails, waiting RETRY_SECONDS, then twice as long each time, at most 5 minutes.
+TRIES, RETRY_SECONDS = 6, 10
 
 
 @dataclass(frozen=True)
@@ -118,6 +124,31 @@ class BatchAPI:
 
     def cancel(self, batch_id: str) -> None:
         self.http.post(f"/batches/{batch_id}/cancel").raise_for_status()
+
+    def respond(self, line: str) -> str:
+        """Send one line of an input file to the Responses API at once, outside a batch; the
+        result as a line of a batch's output file (or of its error file, when no response came)."""
+        request = json.loads(line)
+        problem: dict = {}
+        for attempt in range(TRIES):
+            try:
+                response = self.http.post(request["url"].removeprefix("/v1"), json=request["body"])
+            except httpx.TransportError as error:
+                problem, wait = {"code": type(error).__name__, "message": str(error)}, None
+            else:
+                try:
+                    body = response.json()
+                except ValueError:
+                    body = {}
+                if response.status_code != 429 and response.status_code < 500:
+                    result = {"status_code": response.status_code, "body": body}
+                    return json.dumps({"custom_id": request["custom_id"], "response": result})
+                problem = body.get("error") or {"code": f"http_{response.status_code}"}
+                wait = response.headers.get("retry-after")
+            if attempt + 1 < TRIES:
+                seconds = float(wait) if wait and wait.isdigit() else RETRY_SECONDS * 2**attempt
+                time.sleep(min(seconds, 300))
+        return json.dumps({"custom_id": request["custom_id"], "error": problem})
 
 
 def parse_line(line: str) -> Outcome:

@@ -103,6 +103,33 @@ def classify_drive(
             api.close()
 
 
+@app.command("direct")
+def classify_direct(
+    job: str = typer.Option(...),
+    max_usd: float = typer.Option(..., help="Stop sending at this spend, at the standard price"),
+    workers: int = typer.Option(16, help="Requests at once"),
+) -> None:
+    """Send a prepared job one request at a time instead of as batches, and store each answer as
+    it comes: at once, at the standard price (twice the batch price). For a few thousand
+    documents that should not wait up to a day for a batch."""
+    from ..classify import jobs, record
+    from ..classify.batch_api import BatchAPI
+    from ..classify.store import Store
+
+    if settings.openai_api_key is None:
+        raise typer.BadParameter("OPENAI_API_KEY is not set")
+    paths = _classify_paths()
+    with reported_errors(), Store(paths.database) as store:
+        loaded = record.load(store.job_version(job))
+        record.require_committed(loaded)
+        api = BatchAPI.connect(settings.openai_api_key.get_secret_value())
+        try:
+            with jobs.exclusive(paths, loaded.version):
+                jobs.direct(store, api, paths, loaded, job, max_usd, workers)
+        finally:
+            api.close()
+
+
 @app.command("status")
 def classify_status(
     prompt: str | None = typer.Option(None, help="Prompt version; default: the default record"),

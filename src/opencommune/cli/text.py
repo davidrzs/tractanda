@@ -1,7 +1,7 @@
 """`opencommune text`: the text of each page, from the PDF's text layer or by OCR.
 
 Passes and queues are named and live in DATA_DIR/text: `layers/<name>/` holds a text layer pass,
-`queues/<name>/` an OCR queue with its answers. `import` copies either into DATA_DIR/text.db.
+`queues/<name>/` an OCR queue with its answers. `import` copies either into text.db.
 """
 
 from __future__ import annotations
@@ -21,6 +21,12 @@ app = typer.Typer(
 )
 
 
+RULE = (
+    "the pages of the sections, widened by the margin, that text.db (text_db_sha256, unless null) "
+    "has from no other text layer pass"
+)
+
+
 def _named(kind: str, name: str) -> Path:
     return named(settings.text_dir / kind, name)
 
@@ -36,7 +42,8 @@ def layer(
     margin: int = typer.Option(..., min=0, help="Pages on either side of a section to include"),
     workers: int = typer.Option(8, min=1, help="Documents read at once"),
 ) -> None:
-    """Read the text layer of every page of the given section types with PyMuPDF.
+    """Read the text layer of the pages of the given section types with PyMuPDF, less those text.db
+    has from another pass.
 
     Writes pages.jsonl (one line per page, see opencommune.text.layer) and settings.json."""
     import pymupdf
@@ -59,14 +66,20 @@ def layer(
         out.mkdir(parents=True)
         facts = {
             **chosen,
+            "rule": RULE,
             "serving_db": str(settings.serving_db),
             "serving_db_sha256": file_sha256(settings.serving_db),
+            "text_db_sha256": (
+                file_sha256(settings.text_db) if settings.text_db.exists() else None
+            ),
             "raw": str(settings.raw_dir),
             "pymupdf": pymupdf.__version__,
             "started": now(),
         }
         record.write_text(json.dumps(facts, indent=2) + "\n")
     pages = text_layer.section_pages(settings.serving_db, types, margin)
+    if settings.text_db.exists():
+        pages = text_layer.unread(pages, settings.text_db, f"layer:{name}")
     counts = text_layer.measure(
         pages, settings.raw_dir, out / "pages.jsonl", min(workers, os.cpu_count() or 1)
     )
@@ -81,7 +94,7 @@ def queue(
 ) -> None:
     """Choose the pages for OCR and write them as a queue of chunks for `text ocr`.
 
-    The pages are those in scope (opencommune.scope) whose text in DATA_DIR/text.db has fewer than
+    The pages are those in scope (opencommune.scope) whose text in text.db has fewer than
     scope.MIN_CHARS non-space characters, or that have none, and that no OCR run has answered."""
     from .. import scope
     from ..text import ocr as text_ocr
@@ -168,7 +181,7 @@ def import_(
     layer: str | None = typer.Option(None, help="A text layer pass"),
     queue: str | None = typer.Option(None, help="An OCR queue, finished or not"),
 ) -> None:
-    """Copy a text layer pass or an OCR queue into DATA_DIR/text.db.
+    """Copy a text layer pass or an OCR queue into text.db.
 
     Importing a run again replaces its rows."""
     from ..text import store

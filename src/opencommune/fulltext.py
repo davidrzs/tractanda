@@ -1,4 +1,4 @@
-"""The full-text index, DATA_DIR/fulltext.db: the text of the pages the search covers.
+"""The full-text index, fulltext.db: the text of the pages the search covers.
 
 `run` writes it from scratch into a new file and renames that over the old index only when it is
 complete. It reads the serving database, text.db and privacy.db and changes none of them.

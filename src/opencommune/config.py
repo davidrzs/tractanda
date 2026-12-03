@@ -20,9 +20,9 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///data/opencommune.db"
     user_agent: str | None = None
     request_delay_seconds: float = 1.0
-    # Rendered model requests wait here until they are answered: they are large, can be rendered
-    # again and hold page images, so a disk that is not backed up suits them. Defaults to
-    # DATA_DIR/scratch.
+    # A disk that is not backed up, for what can be made again: rendered model requests wait here
+    # until they are answered, and the databases built from DATA_DIR live here (see `built_dir`).
+    # Defaults to DATA_DIR/scratch, and the databases then stay in DATA_DIR.
     scratch_dir: Path | None = None
     openai_api_key: SecretStr | None = None
 
@@ -53,10 +53,17 @@ class Settings(BaseSettings):
     def scratch(self) -> Path:
         return self.scratch_dir if self.scratch_dir is not None else self.data_dir / "scratch"
 
+    # The databases built from the state in DATA_DIR: serving.db, text.db, privacy.db and
+    # fulltext.db. Each can be built again from that state and changes with every build, so they
+    # live in SCRATCH_DIR when it is set, where a backup does not copy them again and again.
+    @property
+    def built_dir(self) -> Path:
+        return self.scratch_dir if self.scratch_dir is not None else self.data_dir
+
     # The serving database `opencommune build` writes and the web server reads.
     @property
     def serving_db(self) -> Path:
-        return self.data_dir / "serving.db"
+        return self.built_dir / "serving.db"
 
     # Page text: text layer passes in layers/<name>, OCR queues and their answers in
     # queues/<name>. Private, as page text names people.
@@ -67,7 +74,7 @@ class Settings(BaseSettings):
     # The text of every page from every imported pass and queue (`opencommune text import`).
     @property
     def text_db(self) -> Path:
-        return self.data_dir / "text.db"
+        return self.built_dir / "text.db"
 
     # The privacy check: its queues and their findings in privacy/queues/<name>. Private, as the
     # queues carry page text.
@@ -78,13 +85,13 @@ class Settings(BaseSettings):
     # What the privacy check found on each page (`opencommune privacy import`).
     @property
     def privacy_db(self) -> Path:
-        return self.data_dir / "privacy.db"
+        return self.built_dir / "privacy.db"
 
     # The full-text index of page text (`opencommune build-fulltext`), redacted. Private: the
     # redaction misses some names, and the index holds every word and its position.
     @property
     def fulltext_db(self) -> Path:
-        return self.data_dir / "fulltext.db"
+        return self.built_dir / "fulltext.db"
 
     # Model answers and job state; private, as answers can name people.
     @property

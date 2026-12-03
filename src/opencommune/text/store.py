@@ -1,4 +1,4 @@
-"""The text database, DATA_DIR/text.db: the text of every page from every text layer pass and OCR
+"""The text database, text.db: the text of every page from every text layer pass and OCR
 queue, and which text counts for a page.
 
 Only `opencommune text import` writes it. A run is `layer:<name>` or `ocr:<name>`; importing a run

@@ -8,7 +8,7 @@ Layout:
 1. `/opt/opencommune/opencommune-server`: the release binary (`make server`).
 2. `/opt/opencommune/site/`: the static front end (`make frontend`, the contents of `frontend/build`).
 3. `/opt/opencommune/data/opencommune.db`: a copy of the serving database that `opencommune build`
-   writes to `DATA_DIR/serving.db` (out of WAL mode, so the read-only server needs no `-shm` file),
+   writes to `serving.db` in `SCRATCH_DIR` (or `DATA_DIR`) (out of WAL mode, so the read-only server needs no `-shm` file),
    and next to it `fulltext.db`, the full-text index `opencommune build-fulltext` writes from it.
 4. `/var/lib/opencommune/usage.sqlite3`: usage statistics, written by the server.
 

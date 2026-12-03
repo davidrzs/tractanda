@@ -33,7 +33,9 @@ Nothing but configuration and the list of released versions (`data/releases.csv`
 documents (`raw/`, or `RAW_DATA_DIR`) with a JSON sidecar each, the processing outputs and the
 database. Raw documents and extraction outputs name private persons and are never published. When
 `DATA_DIR` is outside the repository, set `CONFIG_DIR=data` so the configuration still comes from the
-checkout.
+checkout. `SCRATCH_DIR`, when set, takes what can be made again: rendered model requests and the
+databases built from `DATA_DIR` (`serving.db`, `text.db`, `privacy.db`, `fulltext.db`), so a disk
+that is not backed up can hold them.
 
 ## Run it
 

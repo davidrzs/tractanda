@@ -323,6 +323,44 @@ def test_the_text_commands_name_their_passes_and_queues(tmp_path, monkeypatch):
     assert (tmp_path / "text.db").exists()
 
 
+def test_a_new_layer_pass_reads_only_the_pages_no_earlier_pass_read(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    sha = stored_pdf(raw, ["Budget 2027 der Gemeinde Muster", "Seite zwei", "Seite drei"])
+
+    def serving(last_page):
+        (tmp_path / "serving.db").unlink(missing_ok=True)
+        scope_data.serving_db(
+            tmp_path / "serving.db",
+            documents=[(sha, 3, "standalone", "commune")],
+            sections=[(sha, 1, "budget", "money", 1, last_page)],
+        )
+
+    runner = CliRunner()
+
+    def run(*args):
+        result = runner.invoke(app, ["text", *args])
+        assert result.exit_code == 0, result.output
+        return json.loads(result.stdout.splitlines()[-1])
+
+    serving(1)
+    run("layer", "first", "--sections", "budget", "--margin", "0", "--workers", "1")
+    run("import", "--layer", "first")
+    serving(3)  # classified again: the budget runs over all three pages
+    second = tmp_path / "text" / "layers" / "second"
+    made = run("layer", "second", "--sections", "budget", "--margin", "0", "--workers", "1")
+    assert made == {"documents": 1, "pages": 2, "unreadable": 0}
+    assert [json.loads(line)["page"] for line in (second / "pages.jsonl").open()] == [2, 3]
+    record = json.loads((second / "settings.json").read_text())
+    assert len(record["text_db_sha256"]) == 64
+    assert "no other text layer pass" in record["rule"]
+    # a pass that goes on does not count its own imported pages as read by another
+    run("import", "--layer", "second")
+    again = run("layer", "second", "--sections", "budget", "--margin", "0", "--workers", "1")
+    assert again == {"documents": 0, "pages": 0, "unreadable": 0}
+
+
 def test_text_db_keeps_every_run_and_prefers_an_ocr_answer(tmp_path):
     passed = tmp_path / "layer"
     passed.mkdir()

@@ -26,7 +26,7 @@ def init_db_cmd() -> None:
 
 @app.command()
 def build() -> None:
-    """Write the serving database the web server reads, from scratch, into DATA_DIR/serving.db."""
+    """Write the serving database the web server reads, from scratch, into serving.db."""
     from .. import build as stage
 
     for table, rows in stage.run(settings.serving_db, database_path(), settings.process_db).items():
@@ -35,9 +35,9 @@ def build() -> None:
 
 @app.command("build-fulltext")
 def build_fulltext() -> None:
-    """Write the full-text index of page text, redacted, from scratch, into DATA_DIR/fulltext.db.
+    """Write the full-text index of page text, redacted, from scratch, into fulltext.db.
 
-    Reads the serving database, DATA_DIR/text.db and DATA_DIR/privacy.db; changes none of them.
+    Reads the serving database, text.db and privacy.db; changes none of them.
     Run it again after a new privacy check is imported, or after the redaction rules change."""
     from .. import fulltext
 
@@ -57,7 +57,7 @@ def build_fulltext() -> None:
 def release(
     note: str = typer.Option(..., help="What changed, for the ledger; the site does not show it"),
 ) -> None:
-    """Release DATA_DIR/serving.db and DATA_DIR/fulltext.db as the next version of the data.
+    """Release serving.db and fulltext.db as the next version of the data.
 
     Run it after build and build-fulltext, before the deploy: it appends the version's row to
     releases.csv in the configuration (commit that file) and writes the row into the full-text

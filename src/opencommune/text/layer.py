@@ -14,6 +14,9 @@ JSON line per page:
 
 A document that cannot be read gets one line with `error`. This module only measures; `queue`
 chooses the pages for OCR from these lines.
+
+Passes are read in rounds as documents come in: `unread` leaves out the pages text.db already has
+from another pass, so a new pass reads only what the earlier ones did not.
 """
 
 from __future__ import annotations
@@ -52,6 +55,25 @@ def section_pages(
         for page in range(max(1, first - margin), min(count, last + margin) + 1):
             found[sha][page].add(kind)
     return {sha: {p: sorted(k) for p, k in pages.items()} for sha, pages in found.items()}
+
+
+def unread(
+    pages: dict[str, dict[int, list[str]]], text_db: Path, run: str
+) -> dict[str, dict[int, list[str]]]:
+    """`pages` less those text.db has from a text layer run other than `run`."""
+    left: dict[str, dict[int, list[str]]] = {}
+    with closing(sqlite3.connect(f"file:{text_db}?mode=ro", uri=True)) as db:
+        for sha, by_page in pages.items():
+            read = {
+                page
+                for (page,) in db.execute(
+                    "SELECT page FROM pages WHERE sha256 = ? AND run LIKE 'layer:%' AND run != ?",
+                    (sha, run),
+                )
+            }
+            if rest := {page: kinds for page, kinds in by_page.items() if page not in read}:
+                left[sha] = rest
+    return left
 
 
 def read_page(page: pymupdf.Page, sha: str, number: int, sections: list[str]) -> dict:

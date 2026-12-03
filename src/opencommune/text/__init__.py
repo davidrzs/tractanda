@@ -7,7 +7,7 @@
 3. `ocr`: the pages to read (those in scope without usable text), and one OCR worker. It renders
    the pages of the chunks it claims, sends them in batches to PaddleX's PaddleOCR-VL service, and
    appends each answer to its chunk's result file.
-4. `store`: DATA_DIR/text.db, the text of every page from every pass and queue.
+4. `store`: text.db, the text of every page from every pass and queue.
 
 `opencommune text` runs them; passes and queues live in DATA_DIR/text. A worker needs the PaddleX
 service, with PaddleOCR-VL behind a vLLM server, on a GPU next to it. Page text can name people, so

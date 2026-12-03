@@ -1,4 +1,4 @@
-"""The privacy database, DATA_DIR/privacy.db: what the privacy check found on each page.
+"""The privacy database, privacy.db: what the privacy check found on each page.
 
 Only `opencommune privacy import` writes it. A run is a privacy queue; importing it again replaces
 its rows, so a queue can be imported while it is still being worked on. A finding holds the

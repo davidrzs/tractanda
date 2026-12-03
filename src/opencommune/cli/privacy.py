@@ -1,7 +1,7 @@
 """`opencommune privacy`: the privacy check of page text with gheim.
 
 Queues are named and live in DATA_DIR/privacy/queues/<name>; `import` copies one into
-DATA_DIR/privacy.db.
+privacy.db.
 """
 
 from __future__ import annotations
@@ -32,13 +32,13 @@ def queue(
     name: str = typer.Argument(..., help="A new name; a queue is never changed"),
     chunk_pages: int = typer.Option(2000, min=1, help="Pages per chunk, the unit a worker claims"),
     every_page: bool = typer.Option(
-        False, "--all", help="Also the pages DATA_DIR/privacy.db already has a finding for"
+        False, "--all", help="Also the pages privacy.db already has a finding for"
     ),
 ) -> None:
     """Write the pages to check, with their text, as a queue of chunks for `privacy detect`.
 
-    The pages are those in scope (opencommune.scope) with usable text in DATA_DIR/text.db, less
-    those DATA_DIR/privacy.db already has a finding for with the same text (unless --all)."""
+    The pages are those in scope (opencommune.scope) with usable text in text.db, less
+    those privacy.db already has a finding for with the same text (unless --all)."""
     from ..privacy import detect
     from ..text.queue import Queue
 
@@ -88,7 +88,7 @@ def detect_(
 
 @app.command("import")
 def import_(name: str = typer.Argument(..., help="The queue, finished or not")) -> None:
-    """Copy what a queue found into DATA_DIR/privacy.db. Importing a queue again replaces its rows."""
+    """Copy what a queue found into privacy.db. Importing a queue again replaces its rows."""
     from ..privacy import store
     from ..text.queue import Queue
 

@@ -11,18 +11,20 @@ Headline figures:
 | `invest_out` | gross investment expenditure | Investitionsausgaben, Bruttoinvestitionen, Dépenses d'investissement, Uscite per investimenti |
 | `invest_in` | investment receipts | Investitionseinnahmen, Recettes d'investissement, Entrate per investimenti |
 | `invest_net` | net investment | Nettoinvestitionen, Ergebnis Investitionsrechnung, Investissements nets, Onere netto per investimenti |
-| `self_financing` | self-financing | Selbstfinanzierung, Cashflow, Marge d'autofinancement, Autofinanziamento |
+| `self_financing` | self-financing as printed in the financing statement (Finanzierung, Gesamtrechnung, Finanzierungsausweis), where it and net investment give the financing result; never the cash-flow statement's Geldfluss aus betrieblicher Tätigkeit / flux de trésorerie / flusso di liquidità, which also holds changes in working capital. A line called Cashflow counts only in that place of the financing statement | Selbstfinanzierung, Autofinancement, Marge d'autofinancement, Autofinanziamento |
 | `financing_result` | financing surplus (+) or shortfall (−) | Finanzierungsergebnis, Finanzierungsüberschuss / -fehlbetrag, Excédent / insuffisance de financement, Risultato totale / globale |
 | `tax_rate` | the commune's tax rate for the year as printed (115 for 115 %, 1.65 for a factor; natural persons if split): the rate that applies or is proposed, not an arithmetic or hypothetical one | Steuerfuss, Steueranlage, Coefficient d'impôt, Taux d'imposition, Moltiplicatore politico |
 
-Staged result (HRM2 only), when the table prints these lines:
+Staged result (HRM2 only), when the table prints these lines. Match each line by its printed words and by the arithmetic below, never by how a key name sounds: German `Operatives Ergebnis` and French `Résultat opérationnel` are stages 1 + 2, while Italian `Risultato operativo` is stage 1.
 
-| key | printed as |
-|---|---|
-| `operating_result` | Ergebnis aus betrieblicher Tätigkeit, Résultat d'exploitation, Risultato operativo |
-| `financial_result` | Ergebnis aus Finanzierung, Résultat financier, Risultato finanziario |
-| `ordinary_result` | Operatives Ergebnis, Résultat opérationnel, Risultato ordinario |
-| `extraordinary_result` | Ausserordentliches Ergebnis, Résultat extraordinaire, Risultato straordinario |
+| key | stage | printed as |
+|---|---|---|
+| `stage_activity` | 1 | Ergebnis aus betrieblicher Tätigkeit, Betriebliches Ergebnis, Résultat de l'activité d'exploitation, Résultat d'exploitation, Risultato operativo, Risultato dell'attività operativa |
+| `stage_finance` | 2 | Ergebnis aus Finanzierung, Finanzergebnis (not the headline Finanzierungsergebnis), Résultat provenant de financements, Résultat financier, Risultato finanziario |
+| `stage_ordinary` | 1 + 2 | Operatives Ergebnis, Résultat opérationnel, Risultato ordinario |
+| `stage_extraordinary` | 3 | Ausserordentliches Ergebnis, Résultat extraordinaire, Risultato straordinario |
+
+`stage_activity` + `stage_finance` = `stage_ordinary`, and `stage_ordinary` + `stage_extraordinary` = `result`. `check-rows` rejects `stage_activity` and `stage_ordinary` swapped.
 
 By nature, when a table of the whole income statement prints the two-digit groups: `n30` … `n39` for expenses and `n40` … `n49` for revenues, the key being `n` plus the printed two-digit group number (`30` Personalaufwand, `31`, `33`–`39`, `40`–`49` in HRM2 — `32` is federal-only and absent in communes, while `37`/`47` Durchlaufende Beiträge do exist; in HRM1 `32` Passivzinsen exists and `34`–`38`/`42`–`48` have different meanings). Take the number printed by the group, whatever the label, and set `std` accurately so HRM1 and HRM2 codes are never conflated. Watch credit-negative layouts (e.g. LU/ZH HRM2) where `40`–`49` (or `30`–`39`) print negative — record positive magnitudes (unless a group itself has a genuine negative net balance), and in balanced HRM1 tables do not extract `n48` if it rolls in the deficit balancing entry (`489 Aufwandüberschuss`).
 

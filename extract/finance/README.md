@@ -23,12 +23,20 @@ Tasks and job outputs live outside git (default: `$(dirname "$RAW_DATA_DIR")/run
     verbatim page grounding, balanced-total rejection, year coverage, and non-blocking review
     warnings for sign conventions and accounting identities (`revenue - expense = result`,
     `invest_out - invest_in = invest_net`, `self_financing - invest_net = financing_result`).
+    Rejected outright: row labels that are not printed words (fewer than 4 letters), labels
+    that name another stage than their key, self-financing taken from the cash-flow statement,
+    and `stage_activity` / `stage_ordinary` swapped (the stages add up only the other way round).
+- **Stage keys are named by content** (`stage_activity`, `stage_finance`, `stage_ordinary`,
+  `stage_extraordinary`): "operating" and "operativ" are false friends across the languages;
+  German "Operatives Ergebnis" is stages 1 + 2, Italian "Risultato operativo" stage 1. Runs
+  before image `tractanda-fin:9` used `operating_result`, `financial_result`, `ordinary_result`
+  and `extraordinary_result`, often with the first and third swapped.
 
 ## Usage
 
 ```bash
 # 1. Build the container image (PyMuPDF 1.28.2 + pdf-png + check-rows)
-docker build -t tractanda-fin:8-clean extract/finance/image
+docker build -t tractanda-fin:9 extract/finance/image
 
 # 2. Generate isolated tasks with pre-rendered text outside git
 uv run python extract/finance/build_tasks.py pilot3 deep 1056 1024 4006 4182 2043 501

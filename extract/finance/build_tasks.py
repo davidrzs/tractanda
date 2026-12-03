@@ -44,7 +44,10 @@ CORE = [
     "financing_result",
     "tax_rate",
 ]
-STAGED = ["operating_result", "financial_result", "ordinary_result", "extraordinary_result"]
+# The stages of an HRM2 income statement, named by content: "operating" and "operativ" are false
+# friends across the languages (German "Operatives Ergebnis" is stages 1 + 2, Italian "Risultato
+# operativo" stage 1).
+STAGED = ["stage_activity", "stage_finance", "stage_ordinary", "stage_extraordinary"]
 NATURE = [f"n{n}" for n in range(30, 50)]
 FUNCTIONS = [f"f{n}_{side}" for n in range(10) for side in ("exp", "rev", "net")]
 BALANCE = [
@@ -60,7 +63,7 @@ KEYS = {
     "deep": CORE + STAGED + NATURE + FUNCTIONS + BALANCE,
 }
 
-IMAGE = os.environ.get("FIN_IMAGE", "tractanda-fin:8-clean")
+IMAGE = os.environ.get("FIN_IMAGE", "tractanda-fin:9")
 
 TASK_TOML = """version = "1.0"
 artifacts = [{{ source = "/workspace" }}]

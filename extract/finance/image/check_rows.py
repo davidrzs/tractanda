@@ -9,6 +9,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 from collections import Counter
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -19,6 +20,21 @@ HOME = Path(os.environ.get("EXTRACT_HOME", "/workspace"))
 RAW = Path(os.environ.get("EXTRACT_RAW", "/data/raw"))
 ROWS = HOME / "rows.jsonl"
 GAPS = ("no_summary", "unreadable", "other_entity", "not_financial")
+
+# Words that name one stage of an HRM2 income statement (lower case, without accents). German
+# "operativ" and French "operationnel" are stages 1 + 2; Italian "operativo" is stage 1.
+STAGE_1 = (
+    "betrieblicher tatigkeit",
+    "betriebliche tatigkeit",
+    "betriebliches ergebnis",
+    "activite d'exploitation",
+    "resultat d'exploitation",
+    "risultato operativo",
+    "attivita operativa",
+)
+STAGE_12 = ("operatives ergebnis", "resultat operationnel", "risultato ordinario")
+# The cash-flow statement, which is not where self-financing is printed.
+CASH_FLOW = ("geldfluss", "flux de tresorerie", "flussi di liquidita", "flusso di liquidita")
 
 
 def clean(s: str) -> str:
@@ -60,9 +76,9 @@ def parse_number(printed: str, *, allow_percent: bool = False) -> Decimal | None
         norm = text.replace(",", ".")
     elif re.fullmatch(r"\d{1,3}(?:[' ]\d{3})+(?:\.\d+|,\d{1,2})?", text):
         norm = text.replace("'", "").replace(" ", "").replace(",", ".")
-    elif re.fullmatch(r"\d{1,3}(?:,\d{3})+\.\d+", text):
-        norm = text.replace(",", "")
-    elif re.fullmatch(r"\d{1,3}(?:,\d{3}){2,}", text):
+    elif re.fullmatch(r"\d{1,3}(?:,\d{3})+\.\d+", text) or re.fullmatch(
+        r"\d{1,3}(?:,\d{3}){2,}", text
+    ):
         norm = text.replace(",", "")
     elif re.fullmatch(r"\d{1,3}(?:\.\d{3})+,\d{1,2}", text):
         norm = text.replace(".", "").replace(",", ".")
@@ -130,6 +146,26 @@ def ground(
         if want in row and any(tag in r.casefold() for r in rows[max(i - 1, 0) : i + 2]):
             return "line"
     return "page" if tag in raw_text.casefold() or tag in joined.casefold() else "number"
+
+
+def plain(s: str) -> str:
+    """Lower case without accents, for matching printed row labels."""
+    s = unicodedata.normalize("NFKD", clean(s).casefold())
+    return "".join(ch for ch in s if not unicodedata.combining(ch))
+
+
+def misnamed(key: str, label: str) -> str | None:
+    """Why a printed row label cannot belong to `key`, if it names another line."""
+    words = plain(label)
+    stage_1 = any(w in words for w in STAGE_1)
+    stage_12 = any(w in words for w in STAGE_12)
+    if key == "stage_activity" and stage_12 and not stage_1:
+        return f"label {label!r} is stages 1 + 2 (Operatives Ergebnis / Résultat opérationnel / Risultato ordinario): use stage_ordinary"
+    if key == "stage_ordinary" and stage_1 and not stage_12:
+        return f"label {label!r} is stage 1 (Ergebnis aus betrieblicher Tätigkeit / Résultat d'exploitation / Risultato operativo): use stage_activity"
+    if key == "self_financing" and any(w in words for w in CASH_FLOW):
+        return f"label {label!r} is from the cash-flow statement; self_financing is the Selbstfinanzierung / autofinancement / autofinanziamento of the financing statement"
+    return None
 
 
 def near(a: float, b: float, unit: int = 1) -> bool:
@@ -221,7 +257,7 @@ def check(as_json: str | None = None) -> int:
                 f"{where}: n32 (Passivzinsen) is an HRM1 account absent in HRM2 communes; verify std against the chart of accounts and record a note if unusual"
             )
         staged_keys = [
-            k for k in ("operating_result", "financial_result", "ordinary_result") if k in figures
+            k for k in ("stage_activity", "stage_finance", "stage_ordinary") if k in figures
         ]
         if staged_keys and std == "HRM1":
             warnings.append(
@@ -257,6 +293,13 @@ def check(as_json: str | None = None) -> int:
                 problems.append(f"{where} {key}: expected [value, page, printed, label]")
                 continue
             value, page_no, printed, label = entry
+            if not isinstance(label, str) or sum(ch.isalpha() for ch in label) < 4:
+                problems.append(
+                    f"{where} {key}: label {label!r} must be the row label as printed, not an abbreviation or empty"
+                )
+                label = label if isinstance(label, str) else ""
+            elif wrong := misnamed(key, label):
+                problems.append(f"{where} {key}: {wrong}")
             how = ground(doc, text_pages, cache, page_no, printed, label)
             parsed = parse_number(printed, allow_percent=(key == "tax_rate"))
             scale = 1 if key == "tax_rate" else unit
@@ -375,7 +418,7 @@ def check(as_json: str | None = None) -> int:
                 r == "result"
                 and diff * v[r] < 0
                 and abs(diff) > max(1000.0 * unit, 0.01 * abs(v["expense"]))
-                and abs(v.get("extraordinary_result", 0)) < abs(diff)
+                and abs(v.get("stage_extraordinary", 0)) < abs(diff)
             ):
                 warnings.append(
                     f"{where} result: revenue ({v['revenue']:.0f}) - expense ({v['expense']:.0f}) = {diff:.0f} has the opposite sign of result ({v[r]:.0f}); verify economic sign and scope against source"
@@ -383,6 +426,41 @@ def check(as_json: str | None = None) -> int:
             else:
                 warnings.append(
                     f"{where}: {name} does not hold ({v[a]:.0f}, {v[b]:.0f}, {v[r]:.0f})"
+                )
+        # The stages of an HRM2 statement add up within one table. When they add up only with
+        # stage_activity and stage_ordinary exchanged, the keys are swapped (a naming error, not a
+        # figure to change), so this one is a problem rather than a warning.
+        swapped = False
+        if all(k in v for k in ("stage_activity", "stage_finance", "stage_ordinary")):
+            sums += 1
+            act, fin, ordi = v["stage_activity"], v["stage_finance"], v["stage_ordinary"]
+            if near(act + fin, ordi, unit):
+                sums_ok += 1
+            elif near(ordi + fin, act, unit):
+                swapped = True
+                problems.append(
+                    f"{where}: stage_activity ({act:.0f}) and stage_ordinary ({ordi:.0f}) are swapped: stage_ordinary (Operatives Ergebnis / Résultat opérationnel / Risultato ordinario) is stage_activity + stage_finance"
+                )
+            else:
+                warnings.append(
+                    f"{where}: stage_activity + stage_finance = stage_ordinary does not hold ({act:.0f} + {fin:.0f} != {ordi:.0f})"
+                )
+        if all(k in v for k in ("stage_ordinary", "stage_extraordinary", "result")):
+            sums += 1
+            ordi, extra = v["stage_ordinary"], v["stage_extraordinary"]
+            if near(ordi + extra, v["result"], unit):
+                sums_ok += 1
+            elif (
+                not swapped
+                and "stage_activity" in v
+                and near(v["stage_activity"] + extra, v["result"], unit)
+            ):
+                problems.append(
+                    f"{where}: stage_activity ({v['stage_activity']:.0f}) and stage_ordinary ({ordi:.0f}) are swapped: stage_ordinary + stage_extraordinary = result"
+                )
+            else:
+                warnings.append(
+                    f"{where}: stage_ordinary + stage_extraordinary = result does not hold ({ordi:.0f} + {extra:.0f} != {v['result']:.0f})"
                 )
         for name, (a, b, r) in (
             (

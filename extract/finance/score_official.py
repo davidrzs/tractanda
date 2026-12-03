@@ -268,13 +268,17 @@ def score_group(
                         fn_ok += 1
                     else:
                         fn_bad += 1
-                elif fk in (
-                    "assets_financial",
-                    "assets_admin",
-                    "balance_total",
-                    "liabilities",
-                    "equity",
-                ) and (bfs, y, fk) in lu["balance"]:
+                elif (
+                    fk
+                    in (
+                        "assets_financial",
+                        "assets_admin",
+                        "balance_total",
+                        "liabilities",
+                        "equity",
+                    )
+                    and (bfs, y, fk) in lu["balance"]
+                ):
                     off_b = abs(lu["balance"][(bfs, y, fk)])
                     if abs(abs(val) - off_b) <= max(2.0, 0.002 * off_b):
                         bal_ok += 1

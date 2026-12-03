@@ -9,6 +9,6 @@ Only these keys. Leave out what the documents do not print.
 | `invest_out` | gross investment expenditure | Investitionsausgaben, Bruttoinvestitionen, Dépenses d'investissement, Uscite per investimenti |
 | `invest_in` | investment receipts | Investitionseinnahmen, Recettes d'investissement, Entrate per investimenti |
 | `invest_net` | net investment | Nettoinvestitionen, Ergebnis Investitionsrechnung, Investissements nets, Onere netto per investimenti |
-| `self_financing` | self-financing | Selbstfinanzierung, Cashflow, Marge d'autofinancement, Autofinanziamento |
+| `self_financing` | self-financing as printed in the financing statement (Finanzierung, Gesamtrechnung, Finanzierungsausweis), where it and net investment give the financing result; never the cash-flow statement's Geldfluss aus betrieblicher Tätigkeit / flux de trésorerie / flusso di liquidità, which also holds changes in working capital. A line called Cashflow counts only in that place of the financing statement | Selbstfinanzierung, Autofinancement, Marge d'autofinancement, Autofinanziamento |
 | `financing_result` | financing surplus (+) or shortfall (−) | Finanzierungsergebnis, Finanzierungsüberschuss / -fehlbetrag, Excédent / insuffisance de financement, Risultato totale / globale |
 | `tax_rate` | the commune's tax rate for the year as printed (115 for 115 %, 1.65 for a factor; natural persons if split): the rate that applies or is proposed, not an arithmetic or hypothetical one | Steuerfuss, Steueranlage, Coefficient d'impôt, Taux d'imposition, Moltiplicatore politico |

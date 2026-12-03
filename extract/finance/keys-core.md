@@ -1,0 +1,14 @@
+Only these keys. Leave out what the documents do not print.
+
+| key | meaning | printed as, for example |
+|---|---|---|
+| `expense` | total expenses of the income statement (Erfolgsrechnung, Laufende Rechnung, compte de résultats, compte de fonctionnement, conto economico, gestione corrente): the grand total as printed, not a balanced total that contains the result | Total Aufwand, Total des charges, Totale spese |
+| `revenue` | total revenues of the same table | Total Ertrag, Total des revenus, Totale ricavi |
+| `result` | result of the year for the whole commune: the bottom line of the staged statement when there is one, otherwise the surplus or deficit of the whole income statement | Gesamtergebnis Erfolgsrechnung, Ertragsüberschuss / Aufwandüberschuss, Excédent de revenus / de charges, Avanzo / Disavanzo d'esercizio |
+| `result_general` | result of the tax-funded general budget, when printed apart from the whole commune | Ergebnis Allgemeiner Haushalt, Ergebnis ohne Spezialfinanzierungen, steuerfinanzierter Haushalt |
+| `invest_out` | gross investment expenditure | Investitionsausgaben, Bruttoinvestitionen, Dépenses d'investissement, Uscite per investimenti |
+| `invest_in` | investment receipts | Investitionseinnahmen, Recettes d'investissement, Entrate per investimenti |
+| `invest_net` | net investment | Nettoinvestitionen, Ergebnis Investitionsrechnung, Investissements nets, Onere netto per investimenti |
+| `self_financing` | self-financing | Selbstfinanzierung, Cashflow, Marge d'autofinancement, Autofinanziamento |
+| `financing_result` | financing surplus (+) or shortfall (−) | Finanzierungsergebnis, Finanzierungsüberschuss / -fehlbetrag, Excédent / insuffisance de financement, Risultato totale / globale |
+| `tax_rate` | the commune's tax rate for the year as printed (115 for 115 %, 1.65 for a factor; natural persons if split): the rate that applies or is proposed, not an arithmetic or hypothetical one | Steuerfuss, Steueranlage, Coefficient d'impôt, Taux d'imposition, Moltiplicatore politico |

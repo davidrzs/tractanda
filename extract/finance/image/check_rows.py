@@ -1,0 +1,519 @@
+#!/usr/bin/env python3
+"""Deterministic validator for /workspace/rows.jsonl: schema, verbatim grounding, accounting identities, coverage.
+
+Usage:
+  check-rows [--json OUT_DIR]
+"""
+
+import json
+import os
+import re
+import sys
+from collections import Counter
+from decimal import Decimal, InvalidOperation
+from pathlib import Path
+
+import pymupdf
+
+HOME = Path(os.environ.get("EXTRACT_HOME", "/workspace"))
+RAW = Path(os.environ.get("EXTRACT_RAW", "/data/raw"))
+ROWS = HOME / "rows.jsonl"
+GAPS = ("no_summary", "unreadable", "other_entity", "not_financial")
+
+
+def clean(s: str) -> str:
+    """Normalize apostrophes and whitespace for verbatim comparison."""
+    s = re.sub(r"[\u2019\u2018`\u00b4\u02bc]", "'", s)
+    return re.sub(
+        r"\s+", " ", s.replace("\u00a0", " ").replace("\u202f", " ").replace("\u2009", " ")
+    ).strip()
+
+
+def parse_number(printed: str, *, allow_percent: bool = False) -> Decimal | None:
+    """Parse an unambiguous Swiss/DE/FR/IT printed number, preserving its printed sign.
+
+    Returns None for ambiguous separators (e.g. 1,234) or strings with stray text/digits.
+    """
+    text = clean(str(printed)).replace("\u2212", "-").replace("\u2013", "-")
+    if allow_percent and text.endswith("%"):
+        text = text[:-1].strip()
+    negative = False
+    if text.startswith("(") and text.endswith(")"):
+        negative = True
+        text = text[1:-1].strip()
+    if re.search(r"\d\.-{1,2}$", text):
+        text = re.sub(r"\.-{1,2}$", ".00", text)
+    elif text.endswith("-") and not text.startswith(("+", "-")):
+        negative = True
+        text = text[:-1].strip()
+    if text.startswith("+"):
+        text = text[1:].strip()
+    elif text.startswith("-"):
+        if negative:
+            return None
+        negative = True
+        text = text[1:].strip()
+
+    if re.fullmatch(r"\d+(?:\.\d+)?", text):
+        norm = text
+    elif re.fullmatch(r"\d+,\d{1,2}", text):
+        norm = text.replace(",", ".")
+    elif re.fullmatch(r"\d{1,3}(?:[' ]\d{3})+(?:\.\d+|,\d{1,2})?", text):
+        norm = text.replace("'", "").replace(" ", "").replace(",", ".")
+    elif re.fullmatch(r"\d{1,3}(?:,\d{3})+\.\d+", text):
+        norm = text.replace(",", "")
+    elif re.fullmatch(r"\d{1,3}(?:,\d{3}){2,}", text):
+        norm = text.replace(",", "")
+    elif re.fullmatch(r"\d{1,3}(?:\.\d{3})+,\d{1,2}", text):
+        norm = text.replace(".", "").replace(",", ".")
+    elif re.fullmatch(r"\d{1,3}(?:\.\d{3}){2,}", text):
+        norm = text.replace(".", "")
+    else:
+        return None
+
+    try:
+        value = Decimal(norm)
+        return -abs(value) if negative else value
+    except InvalidOperation:
+        return None
+
+
+def page_status(page: pymupdf.Page) -> str:
+    text = "".join(page.get_text().split())
+    if len(text) < 80:
+        return "sparse"
+    bad = sum(1 for ch in text if ord(ch) < 32 or ch == "\ufffd" or "\ue000" <= ch <= "\uf8ff")
+    return "garbled" if bad > 0.15 * len(text) else "text"
+
+
+def load_text_pages(ident: str) -> dict[int, list[str]]:
+    """Load pre-rendered /workspace/text/<id>.txt split by === PAGE N === markers."""
+    path = HOME / "text" / f"{ident}.txt"
+    if not path.exists():
+        return {}
+    pages: dict[int, list[str]] = {}
+    cur: int | None = None
+    for line in path.read_text().splitlines():
+        m = re.match(r"^=== PAGE (\d+) ===", line)
+        if m:
+            cur = int(m.group(1))
+            pages[cur] = []
+        elif cur is not None:
+            pages[cur].append(clean(line))
+    return pages
+
+
+def ground(
+    doc: pymupdf.Document,
+    text_pages: dict[int, list[str]],
+    cache: dict,
+    page_no: int,
+    printed: str,
+    label: str,
+) -> str:
+    """Return how a figure appears on its cited page: line | page | number | image | none."""
+    if not isinstance(page_no, int) or not 1 <= page_no <= len(doc):
+        return "none"
+    if page_no not in cache:
+        page = doc[page_no - 1]
+        rows = text_pages.get(page_no) or [clean(ln) for ln in page.get_text().splitlines()]
+        cache[page_no] = (page_status(page), clean(page.get_text()), rows)
+    state, raw_text, rows = cache[page_no]
+    want = clean(str(printed))
+    tag = clean(str(label)).casefold()[:25]
+    joined = " ".join(rows)
+    if not want or (want not in raw_text and want not in joined):
+        return "image" if state != "text" else "none"
+    if not tag:
+        return "number"
+    for i, row in enumerate(rows):
+        if want in row and any(tag in r.casefold() for r in rows[max(i - 1, 0) : i + 2]):
+            return "line"
+    return "page" if tag in raw_text.casefold() or tag in joined.casefold() else "number"
+
+
+def near(a: float, b: float, unit: int = 1) -> bool:
+    return abs(a - b) <= max(1.0 * unit, 0.0005 * max(abs(a), abs(b)))
+
+
+def check(as_json: str | None = None) -> int:
+    docs = json.loads((HOME / ".meta/docs.json").read_text())
+    keys = set(json.loads((HOME / ".meta/keys.json").read_text()))
+    listed = {d["id"]: d for d in docs}
+
+    expected: dict[tuple[int, str], list[str]] = {}
+    multi_year: list[tuple[str, list[int], list[str]]] = []
+    for d in docs:
+        years = sorted({int(y) for y in re.findall(r"(?:19|20)\d\d", d["years"] or "")})
+        if len(years) == 1:
+            for kind in d["sections"]:
+                expected.setdefault((years[0], kind), []).append(d["id"])
+        elif len(years) > 1:
+            multi_year.append((d["id"], years, list(d["sections"])))
+
+    problems: list[str] = []
+    warnings: list[str] = []
+    rows: list[tuple[int, dict]] = []
+    gaps: list[dict] = []
+
+    if not ROWS.exists():
+        problems.append("no rows.jsonl")
+    else:
+        for n, line in enumerate(ROWS.read_text().splitlines(), 1):
+            if not line.strip():
+                continue
+            try:
+                item = json.loads(line)
+            except json.JSONDecodeError as e:
+                problems.append(f"line {n}: invalid JSON ({e.msg})")
+                continue
+            if not isinstance(item.get("year"), int) or item.get("kind") not in (
+                "budget",
+                "accounts",
+            ):
+                problems.append(f"line {n}: needs integer year and kind budget|accounts")
+            elif "gap" in item:
+                if item["gap"] not in GAPS:
+                    problems.append(f"line {n}: gap must be one of {', '.join(GAPS)}")
+                gaps.append(item)
+            else:
+                rows.append((n, item))
+
+    seen: set[tuple[int, str]] = set()
+    lines_seen: set[tuple[int, str, str, str]] = set()
+    docs_touched: set[str] = set()
+    counts: Counter[str] = Counter()
+    details: list[dict] = []
+    notes: list[dict] = []
+    opened: dict[str, tuple[pymupdf.Document, dict[int, list[str]], dict]] = {}
+    merged: dict[tuple[int, str, str], dict[str, tuple[float, int, str]]] = {}
+
+    for _, row in rows:
+        scope = row.get("scope", "total")
+        where = f"{row['year']} {row['kind']}" + ("" if scope == "total" else f" ({scope})")
+        doc_id = row.get("doc")
+        if doc_id not in listed:
+            problems.append(f"{where}: doc {doc_id!r} not in docs.tsv")
+            continue
+        docs_touched.add(doc_id)
+        sig = (row["year"], row["kind"], doc_id, scope)
+        if sig in lines_seen:
+            problems.append(f"{where}: duplicate line for {doc_id} with scope {scope}")
+        lines_seen.add(sig)
+        seen.add((row["year"], row["kind"]))
+        unit = row.get("unit", 1)
+        if unit not in (1, 1000, 1000000):
+            problems.append(f"{where}: unit must be 1, 1000, or 1000000")
+            continue
+        if row.get("std", "?") not in ("HRM2", "HRM1", "?") or scope not in (
+            "total",
+            "general",
+            "unknown",
+        ):
+            problems.append(f"{where}: invalid std or scope")
+        figures = row.get("fig")
+        if not isinstance(figures, dict) or not figures:
+            problems.append(f"{where}: fig must be a non-empty object (or write a gap)")
+            continue
+        std = row.get("std", "?")
+        if "n32" in figures and std == "HRM2":
+            warnings.append(
+                f"{where}: n32 (Passivzinsen) is an HRM1 account absent in HRM2 communes; verify std against the chart of accounts and record a note if unusual"
+            )
+        staged_keys = [
+            k for k in ("operating_result", "financial_result", "ordinary_result") if k in figures
+        ]
+        if staged_keys and std == "HRM1":
+            warnings.append(
+                f"{where}: staged keys ({', '.join(staged_keys)}) belong to HRM2, not HRM1; verify std against the chart of accounts and record a note if unusual"
+            )
+        if row.get("note"):
+            notes.append(
+                {
+                    "year": row["year"],
+                    "kind": row["kind"],
+                    "doc": doc_id,
+                    "scope": scope,
+                    "std": std,
+                    "note": row["note"],
+                }
+            )
+        if doc_id not in opened:
+            opened[doc_id] = (
+                pymupdf.open(RAW / f"{listed[doc_id]['sha256']}.pdf"),
+                load_text_pages(doc_id),
+                {},
+            )
+        doc, text_pages, cache = opened[doc_id]
+        values = merged.setdefault((row["year"], row["kind"], scope), {})
+
+        for key, entry in figures.items():
+            if key not in keys:
+                problems.append(f"{where}: unknown key {key}")
+                continue
+            if not (
+                isinstance(entry, list) and len(entry) == 4 and isinstance(entry[0], (int, float))
+            ):
+                problems.append(f"{where} {key}: expected [value, page, printed, label]")
+                continue
+            value, page_no, printed, label = entry
+            how = ground(doc, text_pages, cache, page_no, printed, label)
+            parsed = parse_number(printed, allow_percent=(key == "tax_rate"))
+            scale = 1 if key == "tax_rate" else unit
+            if parsed is None or not near(abs(value), float(abs(parsed)) * scale, scale):
+                problems.append(
+                    f"{where} {key}: value {value} does not match printed {printed!r} * unit {scale}"
+                )
+                how = "none"
+            elif how == "none":
+                problems.append(f"{where} {key}: {printed!r} not found on {doc_id} p{page_no}")
+            if key in values and not near(values[key][0], value, unit):
+                warnings.append(
+                    f"{where} {key}: {value} in {doc_id} differs from {values[key][0]} in {values[key][2]} (keep both if draft/adopted or supplementary budget)"
+                )
+            values.setdefault(key, (value, unit, doc_id))
+            counts[how] += 1
+            details.append(
+                {
+                    "year": row["year"],
+                    "kind": row["kind"],
+                    "doc": doc_id,
+                    "key": key,
+                    "value": value,
+                    "page": page_no,
+                    "printed": printed,
+                    "label": label,
+                    "grounding": how,
+                    "own": row.get("own", True),
+                    "scope": scope,
+                    "std": row.get("std", "?"),
+                }
+            )
+
+        for item in row.get("also") or []:
+            if not (isinstance(item, list) and len(item) == 4):
+                problems.append(f"{where}: also takes [year, kind, value, printed]")
+                continue
+            ayear, akind, avalue, aprinted = item
+            page_no = figures.get("result", [0, None])[1]
+            if (
+                page_no is not None
+                and ground(doc, text_pages, cache, page_no, aprinted, "") == "none"
+            ):
+                problems.append(
+                    f"{where} also {ayear} {akind}: {aprinted!r} not found on {doc_id} p{page_no}"
+                )
+            details.append(
+                {
+                    "year": ayear,
+                    "kind": akind,
+                    "doc": doc_id,
+                    "key": "result",
+                    "value": avalue,
+                    "page": page_no,
+                    "printed": aprinted,
+                    "also_of": [row["year"], row["kind"]],
+                }
+            )
+
+    sums_ok = sums = 0
+    for (year, kind, scope), values in merged.items():
+        v = {k: x[0] for k, x in values.items()}
+        unit = max(x[1] for x in values.values())
+        where = f"{year} {kind}" + ("" if scope == "total" else f" ({scope})")
+        for key in ("expense", "revenue", "invest_out", "invest_in"):
+            if v.get(key, 0) < 0:
+                warnings.append(
+                    f"{where} {key}: negative gross amount ({v[key]}); verify sign convention against source (do not alter a genuine negative figure)"
+                )
+        if (
+            "expense" in v
+            and "revenue" in v
+            and v["expense"] > 0
+            and near(v["expense"], v["revenue"], unit)
+            and ("result" not in v or abs(v["result"]) > unit)
+        ):
+            problems.append(
+                f"{where}: expense equals revenue (balanced total including closing entry); take totals before closing entry or omit both"
+            )
+        has_income_detail = any(
+            k in ("expense", "revenue") or (k.startswith("n") and len(k) == 3 and k[1:].isdigit())
+            for k in v
+        )
+        if has_income_detail and "result" not in v and "result_general" not in v:
+            warnings.append(
+                f"{where}: income-statement lines extracted without `result` or `result_general`; verify whether the headline result is printed"
+            )
+        for name, (a, b, r) in (
+            ("invest_out - invest_in = invest_net", ("invest_out", "invest_in", "invest_net")),
+            (
+                "self_financing - invest_net = financing_result",
+                ("self_financing", "invest_net", "financing_result"),
+            ),
+            ("revenue - expense = result", ("revenue", "expense", "result")),
+        ):
+            if not all(p in v for p in (a, b, r)):
+                continue
+            sums += 1
+            diff = v[a] - v[b]
+            if near(diff, v[r], unit):
+                sums_ok += 1
+            elif near(diff, -v[r], unit):
+                hint = (
+                    "invest_net is positive (+) for net investment spending even if printed with a minus; "
+                    if r == "invest_net"
+                    else "results are positive (+) for surplus and negative (-) for deficit even on inverted templates; "
+                )
+                warnings.append(
+                    f"{where} {r}: {name} matches {-v[r]:.0f} (opposite sign of {v[r]:.0f}); {hint}verify economic sign against source (if the source itself breaks the identity, keep the true figure and explain in note)"
+                )
+            elif r == "financing_result" and near(v[a] + v[b], v[r], unit):
+                warnings.append(
+                    f"{where} invest_net: {name} would hold with opposite sign on invest_net ({-v[b]:.0f}); invest_net is positive (+) for net investment spending even if printed with a minus — verify economic sign against source"
+                )
+            elif (
+                r == "result"
+                and diff * v[r] < 0
+                and abs(diff) > max(1000.0 * unit, 0.01 * abs(v["expense"]))
+                and abs(v.get("extraordinary_result", 0)) < abs(diff)
+            ):
+                warnings.append(
+                    f"{where} result: revenue ({v['revenue']:.0f}) - expense ({v['expense']:.0f}) = {diff:.0f} has the opposite sign of result ({v[r]:.0f}); verify economic sign and scope against source"
+                )
+            else:
+                warnings.append(
+                    f"{where}: {name} does not hold ({v[a]:.0f}, {v[b]:.0f}, {v[r]:.0f})"
+                )
+        for name, (a, b, r) in (
+            (
+                "assets_financial + assets_admin = balance_total",
+                ("assets_financial", "assets_admin", "balance_total"),
+            ),
+            (
+                "liabilities + equity = balance_total",
+                ("liabilities", "equity", "balance_total"),
+            ),
+        ):
+            if not all(p in v for p in (a, b, r)):
+                continue
+            sums += 1
+            if near(v[a] + v[b], v[r], unit):
+                sums_ok += 1
+            else:
+                warnings.append(
+                    f"{where}: {name} does not hold ({v[a]:.0f} + {v[b]:.0f} != {v[r]:.0f})"
+                )
+
+    if "n30" in keys and merged:
+        all_fig_keys = {k for vals in merged.values() for k in vals}
+        has_income_rows = any(
+            any(k in vals for k in ("expense", "revenue", "result")) for vals in merged.values()
+        )
+        has_accounts_rows = any(kind == "accounts" for _, kind, _ in merged)
+        if has_income_rows and not any(
+            k.startswith("n") and len(k) == 3 and k[1:].isdigit() for k in all_fig_keys
+        ):
+            warnings.append(
+                "deep mode: no nature-group figures (n30-n49) extracted; verify whether Artengliederung / par nature tables are printed"
+            )
+        if has_income_rows and not any(
+            k.startswith("f") and ("_exp" in k or "_rev" in k or "_net" in k) for k in all_fig_keys
+        ):
+            warnings.append(
+                "deep mode: no function-group figures (f0-f9) extracted; verify whether Funktionale Gliederung / par fonction (0-9) tables are printed"
+            )
+        if has_accounts_rows and not any(
+            k in all_fig_keys
+            for k in ("assets_financial", "assets_admin", "balance_total", "liabilities", "equity")
+        ):
+            warnings.append(
+                "deep mode: no balance-sheet figures extracted for accounts rows; verify whether a Bilanz / Bilan is printed"
+            )
+
+    for g in gaps:
+        where_yk = (g["year"], g["kind"])
+        if where_yk in seen:
+            problems.append(f"{g['year']} {g['kind']}: both figures and a gap; keep one")
+        if g["gap"] == "unreadable":
+            for ident in expected.get(where_yk, []):
+                if ident not in opened:
+                    opened[ident] = (
+                        pymupdf.open(RAW / f"{listed[ident]['sha256']}.pdf"),
+                        load_text_pages(ident),
+                        {},
+                    )
+                doc = opened[ident][0]
+                readable = sum(page_status(p) == "text" for p in doc)
+                if readable >= 3 and 2 * readable >= len(doc):
+                    problems.append(
+                        f"{g['year']} {g['kind']}: gap 'unreadable', but {ident} has text on {readable}/{len(doc)} pages"
+                    )
+                    break
+
+    covered = seen | {(g["year"], g["kind"]) for g in gaps}
+    missing = sorted(k for k in expected if k not in covered)
+    for year, kind in missing:
+        problems.append(
+            f"{year} {kind}: uncovered (documents: {', '.join(expected[(year, kind)][:4])})"
+        )
+    for doc_id, yrs, kinds in multi_year:
+        if doc_id not in docs_touched and not any((y, k) in covered for y in yrs for k in kinds):
+            warnings.append(f"multi-year doc {doc_id} (years {yrs}, {kinds}) not yet covered")
+
+    total = sum(counts.values())
+    summary = {
+        "rows": len(merged),
+        "lines": len(rows),
+        "gaps": len(gaps),
+        "figures": total,
+        **{f"g_{how}": counts[how] for how in ("line", "page", "number", "image", "none")},
+        "grounded": counts["line"] + counts["page"] + counts["number"],
+        "sums_ok": sums_ok,
+        "sums": sums,
+        "expected": len(expected),
+        "uncovered": len(missing),
+        "problems": len(problems),
+    }
+    summary["reward"] = (
+        round(summary["grounded"] / total, 4) if total else float(not missing and not problems)
+    )
+    if as_json:
+        out = Path(as_json)
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "reward.json").write_text(json.dumps(summary, indent=1))
+        (out / "details.json").write_text(
+            json.dumps(
+                {
+                    "figures": details,
+                    "notes": notes,
+                    "gaps": gaps,
+                    "problems": problems,
+                    "warnings": warnings,
+                },
+                indent=1,
+                ensure_ascii=False,
+            )
+        )
+    print(
+        f"{len(rows)} rows, {len(gaps)} gaps, {total} figures: "
+        + ", ".join(f"{v} {k}" for k, v in counts.most_common())
+        + f"; sums {sums_ok}/{sums}"
+    )
+    for p in problems[:30]:
+        print("PROBLEM", p)
+    for w in warnings[:20]:
+        print("warning", w)
+    if not problems:
+        print("ok" + (" (review warnings)" if warnings else ""))
+    return 1 if problems else 0
+
+
+def main() -> None:
+    args = sys.argv[1:]
+    as_json = args[args.index("--json") + 1] if "--json" in args else None
+    code = check(as_json)
+    sys.exit(0 if as_json else code)
+
+
+if __name__ == "__main__":
+    main()

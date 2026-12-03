@@ -1,0 +1,52 @@
+Extract the financial figures of the budgets and accounts of the commune {commune} into `/workspace/rows.jsonl`. Every figure is copied verbatim from a page you inspected and names that page. Work economically. A missing figure is fine; a guessed or computed one is an error.
+
+## Files and tools in `/workspace`
+
+- `/workspace/docs.tsv`: index of this commune's documents (`id`, `years`, `kind`, `pages`, `text_pages`, `ocr_pages`, `scan_pages`, `title`). Note: `kind` page ranges come from an automated classifier and can be wrong or partial.
+- `/workspace/text/<id>.txt`: complete upright text of every page of each PDF (`=== PAGE N ===` markers, PDF bookmarks at the top when present, OCR text marked `[ocr]` for pre-OCR'd scans, zero truncation). Search across all documents with `Grep` / `rg`, read pages with `Read`, or inspect tables with `python3` if needed.
+- `pdf-png ID PAGES [--dpi 150]`: render up to 6 pages of a PDF to PNG (for raw scanned pages marked `[sparse]`/`[garbled]` or any dense/ambiguous table, including digital text or `[ocr]` pages), then inspect the PNG with `Read`.
+- `check-rows`: validates `/workspace/rows.jsonl` (schema, verbatim page grounding, signs, accounting identities, year coverage). Run it before finishing.
+
+## Output format (`/workspace/rows.jsonl`)
+
+Write one JSON object per line, one for each `(year, kind, doc, scope)` you extract figures from:
+
+```json
+{"year":2024,"kind":"budget","doc":"d31","std":"HRM2","unit":1,"fig":{"result":[-3647500,21,"-3'647'500.00","Presunto risultato totale d'esercizio"],"invest_net":[21990268,21,"21'990'268.00","Onere netto per investimenti"]},"also":[[2023,"budget",-4003500,"-4'003'500.00"]]}
+```
+
+- `fig`: key -> `[value in CHF, page, number exactly as printed, row label as printed]`
+- `unit`: `1`, `1000`, or `1000000` (`value = printed * unit`, except `tax_rate` which is unscaled)
+- `std`: `"HRM2"` (also MCH2, MCA2, RMSG: identified by accounts `34` Finanzaufwand / Charges financières / Spese finanziarie, `35`/`45` Fonds & Spezialfinanzierungen, `36`/`46` Transferaufwand/-ertrag, `38`/`48` Ausserordentlicher, `40` Fiskalertrag, `42` Entgelte, `44` Finanzertrag, absence of `32`, balance sheet `14` Verwaltungsvermögen / `29` Eigenkapital; usually staged, though GE MCH2 uses a flat `Compte de fonctionnement` and some TG/TI tables are flat or subtitled `Gestione corrente`), `"HRM1"` (also MCH1, MCA1, incl. VD communes through 2025: `32` Passivzinsen / Intérêts passifs / Interessi passivi, `35`/`45` Entschädigungen/Rückerstattungen, `38`/`48` Einlagen/Entnahmen Spezialfinanzierungen, `40` Steuern / Impôts, `42` Vermögenserträge, `43` Entgelte, flat statement), or `"?"` when no chart-of-accounts cues appear.
+- `scope`: omit for whole commune (`Gesamthaushalt`, incl. special financings). Use `"scope":"general"` for tax-funded general budget only (`Allgemeiner Haushalt`, `ohne Spezialfinanzierungen`). Use `"scope":"unknown"` if genuinely unclear.
+- `also`: optional comparison-column results from the same table as `result`: `[[year, kind, value, printed], ...]`.
+- `own`: `"own":false` when figures come from a comparison column of a later document because the year's own document is missing, unreadable, or lacks whole-commune figures.
+- `note`: short comment whenever anything looks fishy, ambiguous, or noteworthy (e.g. accounting identity does not hold in the source, suspected typo/sign convention in the PDF, mixed scope, draft vs adopted, supplementary budget, unusual HRM1/HRM2 mix, or OCR/scan uncertainty). Never alter a genuine printed figure just to silence a warning — keep the source figure and explain it in `note`.
+
+If a year/kind has documents with NO usable key figure at all, write a gap line instead:
+
+```json
+{"year":2015,"kind":"accounts","gap":"unreadable","note":"scan, inspected p1-6, summary not legible"}
+```
+
+Reasons: `no_summary`, `unreadable`, `other_entity`, `not_financial`. Never write a gap if at least one key figure is printed (e.g. `result` in the cash-flow statement / Geldflussrechnung, balance sheet, or assembly motion). Never write placeholder gaps ("pending" / "not yet extracted").
+
+## Keys
+
+{keys}
+
+## Rules
+
+1. **Political commune only** (Einwohnergemeinde, Politische Gemeinde, Gemeinde, commune, comune, vischnaunca). Skip school/church communes, Bürgergemeinde, bourgeoisie, patriziato, utilities, associations, foundations.
+2. **Copy, never compute.** Only include printed numbers from tables (or exact figures from motions when no summary table exists); never sum, subtract, or estimate.
+3. **Headline figures first, then detail:** for each year/kind, locate and verify the headline figures (`result`, `expense`, `revenue`, `invest_*`, `tax_rate`) before filling nature/function/balance tables so every covered year has its headline result.
+4. **Own column first:** use comparison columns (`"own":false`) to fill years whose own document is missing, unreadable, or prints only the general budget while a later document prints whole-commune figures.
+5. **Signs — READ CAREFULLY:**
+   - Gross amounts (`expense`, `revenue`, `invest_out`, `invest_in`) and nature/balance magnitudes are positive (unless a group itself has a genuine negative net balance; watch credit-negative accounting exports that print all `40`–`49` revenues or `20`/`29` Passiven with a leading minus).
+   - Results (`result`, `result_general`, `operating_result`, `financial_result`, `ordinary_result`, `extraordinary_result`, `financing_result`) are **positive (+) for a surplus** (`Ertragsüberschuss`, `Gewinn`, `Excédent de revenus`, `Avanzo`) and **negative (-) for a deficit** (`Aufwandüberschuss`, `Verlust`, `Excédent de charges`, `Disavanzo`).
+   - **Check each document's sign convention — do not assume it is inverted:** some templates print expenses minus revenue (e.g. `(- Ertragsüberschuss / + Aufwandüberschuss)` or `(-Gewinn, +Verlust)` or brackets `(740'609)` on a surplus), while others print standard signs (negative = deficit). Always verify the true economic sign from `revenue - expense`, the row label, column header, and accompanying prose, while keeping `printed` verbatim.
+   - `invest_net` is spending minus receipts (net investment spending is positive).
+   - Never extract balanced totals (`expense == revenue` including closing entry) or a `0` result from a balanced `Leistungsgruppen` table.
+6. **Preserve real differences:** if two docs for the same year/kind genuinely differ (draft vs adopted, original vs supplementary budget), keep both lines with a short `note`.
+7. **Scans:** inspect up to 6 pages per scanned document with `pdf-png` (contents & summary pages first) and view with `Read`. Name the inspected pages in `note` if writing a gap.
+8. **Complete before stopping:** Do NOT stop early or leave older years uncovered. Finish ONLY when every year/kind in `docs.tsv` has rows or a gap and `check-rows` exits 0 with zero `PROBLEM` lines (and you have reviewed every `warning` against the source, leaving a short `note` whenever a warning reflects a genuine quirk in the document). Then answer with one line.

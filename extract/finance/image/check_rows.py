@@ -45,6 +45,7 @@ RESULTS = (
     "stage_extraordinary",
 )
 SIGNS = ("as_printed", "inverted", "by_label")
+VERSIONS = ("proposed", "adopted", "supplementary")
 # Printed words that announce an inverted convention: a surplus written with a minus.
 INVERTED = re.compile(
     r"[-–]\s*(gewinn|ertrag|excedent de (revenus|produits)|avanzo)"
@@ -226,6 +227,15 @@ def printed_near(doc, text_pages: dict, cache: dict, page_no: int, text: str) ->
     return False if readable else None
 
 
+def same_figure(a: float, b: float, unit: int = 1) -> bool:
+    """Whether two readings are one figure printed with different precision: equal to the franc,
+    within the coarser unit, or one of them in whole thousands."""
+    d = abs(a - b)
+    if d <= 1 or d < unit:
+        return True
+    return d < 1000 and (abs(a) % 1000 == 0 or abs(b) % 1000 == 0)
+
+
 def near(a: float, b: float, unit: int = 1) -> bool:
     return abs(a - b) <= max(1.0 * unit, 0.0005 * max(abs(a), abs(b)))
 
@@ -234,11 +244,18 @@ def check(as_json: str | None = None) -> int:
     docs = json.loads((HOME / ".meta/docs.json").read_text())
     keys = set(json.loads((HOME / ".meta/keys.json").read_text()))
     listed = {d["id"]: d for d in docs}
+    # A task of a split commune extracts its own years only; the other documents are context.
+    span_file = HOME / ".meta/years.json"
+    own_span = json.loads(span_file.read_text()) if span_file.exists() else None
+
+    def in_span(year: int) -> bool:
+        return own_span is None or own_span["from"] <= year <= own_span["to"]
 
     expected: dict[tuple[int, str], list[str]] = {}
     multi_year: list[tuple[str, list[int], list[str]]] = []
     for d in docs:
         years = sorted({int(y) for y in re.findall(r"(?:19|20)\d\d", d["years"] or "")})
+        years = [y for y in years if in_span(y)]
         if len(years) == 1:
             for kind in d["sections"]:
                 expected.setdefault((years[0], kind), []).append(d["id"])
@@ -266,6 +283,10 @@ def check(as_json: str | None = None) -> int:
                 "accounts",
             ):
                 problems.append(f"line {n}: needs integer year and kind budget|accounts")
+            elif not in_span(item["year"]):
+                problems.append(
+                    f"line {n}: {item['year']} is outside this task's years {own_span['from']}-{own_span['to']}; documents of other years are context only"
+                )
             elif "gap" in item:
                 if item["gap"] not in GAPS:
                     problems.append(f"line {n}: gap must be one of {', '.join(GAPS)}")
@@ -281,6 +302,7 @@ def check(as_json: str | None = None) -> int:
     notes: list[dict] = []
     opened: dict[str, tuple[pymupdf.Document, dict[int, list[str]], dict]] = {}
     merged: dict[tuple[int, str, str], dict[str, tuple[float, int, str]]] = {}
+    readings: dict[tuple[int, str, str, str], list[tuple]] = defaultdict(list)
     own_years: set[tuple[int, str]] = set()
     hrm2_years: set[tuple[int, str]] = set()
     income_years: set[tuple[int, str]] = set()
@@ -315,6 +337,8 @@ def check(as_json: str | None = None) -> int:
             problems.append(f"{where}: fig must be a non-empty object (or write a gap)")
             continue
         std = row.get("std", "?")
+        if row.get("version") not in (None, *VERSIONS):
+            problems.append(f"{where}: version must be one of {', '.join(VERSIONS)}")
         if "n32" in figures and std == "HRM2":
             warnings.append(
                 f"{where}: n32 (Passivzinsen) is an HRM1 account absent in HRM2 communes; verify std against the chart of accounts and record a note if unusual"
@@ -399,10 +423,9 @@ def check(as_json: str | None = None) -> int:
                 how = "none"
             elif how == "none":
                 problems.append(f"{where} {key}: {printed!r} not found on {doc_id} p{page_no}")
-            if key in values and not near(values[key][0], value, unit):
-                warnings.append(
-                    f"{where} {key}: {value} in {doc_id} differs from {values[key][0]} in {values[key][2]} (keep both if draft/adopted or supplementary budget)"
-                )
+            readings[(row["year"], row["kind"], scope, key)].append(
+                (value, unit, doc_id, row.get("version"))
+            )
             values.setdefault(key, (value, unit, doc_id))
             counts[how] += 1
             details.append(
@@ -623,6 +646,23 @@ def check(as_json: str | None = None) -> int:
                     f"{where}: {name} does not hold ({v[a]:.0f} + {v[b]:.0f} != {v[r]:.0f})"
                 )
 
+    # Each figure once: the same figure read from two documents is one figure printed twice
+    # (rounded in one of them, or a comparison column) unless the rows mark different versions.
+    for (year, kind, scope, key), seen_in in readings.items():
+        where = f"{year} {kind}" + ("" if scope == "total" else f" ({scope})")
+        for i, (a, ua, da, va) in enumerate(seen_in):
+            for b, ub, db, vb in seen_in[i + 1 :]:
+                if va != vb and va is not None and vb is not None:
+                    continue
+                if same_figure(a, b, max(ua, ub)):
+                    problems.append(
+                        f"{where} {key}: the same figure from {da} ({a}) and {db} ({b}); record it once, from the year's own document in its most precise printing"
+                    )
+                else:
+                    problems.append(
+                        f"{where} {key}: {da} prints {a}, {db} prints {b}; keep the figure that applies, or mark both rows with version (proposed, adopted, supplementary) if both are real"
+                    )
+
     # Comparison columns hold earlier years. Figures for a later year than the document's own come
     # from a plan column (Finanzplan, AFP "P"): forecasts, not budgets. A document's own year is
     # the latest year of its own rows, else the first year it is about.
@@ -700,6 +740,8 @@ def check(as_json: str | None = None) -> int:
             f"{year} {kind}: uncovered (documents: {', '.join(expected[(year, kind)][:4])})"
         )
     for doc_id, yrs, kinds in multi_year:
+        if not yrs:
+            continue
         if doc_id not in docs_touched and not any((y, k) in covered for y in yrs for k in kinds):
             warnings.append(f"multi-year doc {doc_id} (years {yrs}, {kinds}) not yet covered")
 

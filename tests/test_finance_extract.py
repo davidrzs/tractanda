@@ -256,7 +256,7 @@ def test_deep_mode_accepts_tables_declared_absent(tmp_path, monkeypatch):
     assert any("absent nature needs the pages inspected" in p for p in details["problems"])
 
 
-def run_check_rows(tmp_path, monkeypatch, lines, keys, rows, years="2020"):
+def run_check_rows(tmp_path, monkeypatch, lines, keys, rows, years="2020", ids=("d01",), span=None):
     """check-rows on one generated page holding `lines`, with `rows` as rows.jsonl."""
     import pymupdf
 
@@ -274,10 +274,15 @@ def run_check_rows(tmp_path, monkeypatch, lines, keys, rows, years="2020"):
         pdf.save(raw / f"{sha}.pdf")
     (ws / ".meta/docs.json").write_text(
         json.dumps(
-            [{"id": "d01", "sha256": sha, "years": years, "sections": {"accounts": [[1, 1]]}}]
+            [
+                {"id": i, "sha256": sha, "years": years, "sections": {"accounts": [[1, 1]]}}
+                for i in ids
+            ]
         )
     )
     (ws / ".meta/keys.json").write_text(json.dumps(keys))
+    if span:
+        (ws / ".meta/years.json").write_text(json.dumps({"from": span[0], "to": span[1]}))
     (ws / "rows.jsonl").write_text("\n".join(json.dumps(r) for r in rows) + "\n")
     out = tmp_path / "verifier"
     monkeypatch.setattr(cr, "HOME", ws)
@@ -530,3 +535,73 @@ def test_earlier_comparison_columns_pass(tmp_path, monkeypatch):
     rows = [budget_row(2022, -120000), budget_row(2021, 41483, own=False)]
     _, details = run_check_rows(tmp_path, monkeypatch, page, ["result"], rows, years="2022")
     assert not any("comparison figures" in p for p in details["problems"]), details["problems"]
+
+
+def test_windows_hold_neighbouring_years_as_context():
+    bt = load_build_tasks()
+    docs = [{"id": f"x{y}", "years": str(y)} for y in range(2014, 2027)]
+    groups = bt.partition(docs, split_above=5, max_years=8, span=5, overlap=1)
+    years = {k: sorted(int(d["years"]) for d in v) for k, v in groups.items()}
+    assert years["-2010_2014"] == [2014, 2015]
+    assert years["-2015_2019"] == [2014, 2015, 2016, 2017, 2018, 2019, 2020]
+    assert years["-2020_2024"] == [2019, 2020, 2021, 2022, 2023, 2024, 2025]
+    assert years["-2025_2029"] == [2024, 2025, 2026]
+
+
+def accounts_row(year, value, doc, printed=None, version=None, unit=1):
+    row = {
+        "year": year,
+        "kind": "accounts",
+        "doc": doc,
+        "std": "HRM2",
+        "unit": unit,
+        "sign": "as_printed",
+        "sign_evidence": "Gesamtergebnis",
+        "fig": {"result": [value, 1, printed or f"{value:,}".replace(",", "'"), "Gesamtergebnis"]},
+    }
+    if version:
+        row["version"] = version
+    return row
+
+
+RESULT_PAGE = [
+    "Gesamtergebnis der Erfolgsrechnung der Einwohnergemeinde, in Franken und in Tausend Franken",
+    "Gesamtergebnis 488'630.99 489 -12'000 -15'000",
+]
+
+
+def test_rows_outside_the_tasks_years_are_a_problem(tmp_path, monkeypatch):
+    rows = [accounts_row(2020, 488630.99, "d01", "488'630.99")]
+    _, details = run_check_rows(
+        tmp_path, monkeypatch, RESULT_PAGE, ["result"], rows, span=(2015, 2019)
+    )
+    assert any("outside this task's years 2015-2019" in p for p in details["problems"])
+
+
+def test_the_same_figure_from_two_documents_is_a_problem(tmp_path, monkeypatch):
+    rows = [
+        accounts_row(2020, 488630.99, "d01", "488'630.99"),
+        accounts_row(2020, 489000, "d02", "489", unit=1000),
+    ]
+    rc, details = run_check_rows(
+        tmp_path, monkeypatch, RESULT_PAGE, ["result"], rows, ids=("d01", "d02")
+    )
+    assert rc == 1
+    assert any("the same figure from d01" in p for p in details["problems"])
+
+
+def test_different_values_need_versions(tmp_path, monkeypatch):
+    rows = [accounts_row(2020, -12000, "d01"), accounts_row(2020, -15000, "d02")]
+    rc, details = run_check_rows(
+        tmp_path, monkeypatch, RESULT_PAGE, ["result"], rows, ids=("d01", "d02")
+    )
+    assert rc == 1
+    assert any("keep the figure that applies" in p for p in details["problems"])
+    rows = [
+        accounts_row(2020, -12000, "d01", version="proposed"),
+        accounts_row(2020, -15000, "d02", version="adopted"),
+    ]
+    rc, details = run_check_rows(
+        tmp_path / "v", monkeypatch, RESULT_PAGE, ["result"], rows, ids=("d01", "d02")
+    )
+    assert rc == 0, details["problems"]

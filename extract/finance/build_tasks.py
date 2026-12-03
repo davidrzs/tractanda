@@ -63,7 +63,7 @@ KEYS = {
     "deep": CORE + STAGED + NATURE + FUNCTIONS + BALANCE,
 }
 
-IMAGE = os.environ.get("FIN_IMAGE", "tractanda-fin:11")
+IMAGE = os.environ.get("FIN_IMAGE", "tractanda-fin:12")
 
 TASK_TOML = """version = "1.0"
 artifacts = [{{ source = "/workspace" }}]
@@ -342,7 +342,10 @@ def documents(db: sqlite3.Connection, raw_dir: Path, bfs: int) -> list[dict]:
 def partition(
     docs: list[dict], split_above: int, max_years: int, span: int, overlap: int
 ) -> dict[str, list[dict]]:
-    """Split if len(docs) > split_above or distinct years > max_years, using overlapping windows."""
+    """Split if len(docs) > split_above or distinct years > max_years, into windows of `span`
+    years. A window also holds the documents of `overlap` years on each side, as context only: it
+    extracts its own years (`.meta/years.json`), so each year is read by one task, and the
+    comparison columns of the next year's documents can still fill a year at the window's edge."""
     all_years = sorted({y for d in docs for y in doc_years(d)})
     need_split = (split_above and len(docs) > split_above) or (
         max_years and len(all_years) > max_years
@@ -356,7 +359,8 @@ def partition(
     for i, s in enumerate(starts):
         e = s + span - 1
         w_lo = s - overlap if i > 0 else s
-        bucket = [d for d in docs if any(w_lo <= y <= e for y in doc_years(d))]
+        w_hi = e + overlap if i < len(starts) - 1 else e
+        bucket = [d for d in docs if any(w_lo <= y <= w_hi for y in doc_years(d))]
         if i == len(starts) - 1 and undated:
             bucket = bucket + undated
         if bucket:
@@ -456,6 +460,16 @@ def build_commune(cfg: dict) -> list[str]:
             (ws / "docs.tsv").write_text("\n".join(tsv) + "\n")
             (ws / ".meta/docs.json").write_text(json.dumps(docs, ensure_ascii=False))
             (ws / ".meta/keys.json").write_text(json.dumps(KEYS[variant]))
+            window = re.fullmatch(r"-(\d{4})_(\d{4})", suffix)
+            years_note = ""
+            if window:
+                first, last = int(window.group(1)), int(window.group(2))
+                (ws / ".meta/years.json").write_text(json.dumps({"from": first, "to": last}))
+                years_note = (
+                    f"\n\nThis task covers the years {first} to {last}. The documents of the "
+                    "neighbouring years are here as context only (comparison columns, checks): "
+                    f"write rows and gaps for {first} to {last} only; other tasks cover the other years."
+                )
             (task / "task.toml").write_text(
                 TASK_TOML.format(
                     bfs=bfs,
@@ -467,9 +481,9 @@ def build_commune(cfg: dict) -> list[str]:
                 )
             )
             (task / "instruction.md").write_text(
-                instruction.replace("{commune}", f"{commune} ({canton})").replace(
-                    "{keys}", keys_text
-                )
+                instruction.replace("{commune}", f"{commune} ({canton})")
+                .replace("{years}", years_note)
+                .replace("{keys}", keys_text)
             )
             (task / "environment/Dockerfile").write_text(
                 f"FROM {IMAGE}\nCOPY workspace/ /workspace/\nWORKDIR /workspace\n"

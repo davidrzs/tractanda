@@ -34,6 +34,12 @@ Tasks and job outputs live outside git (default: `$(dirname "$RAW_DATA_DIR")/run
 - **Detail tables are required in deep mode:** each year/kind read from its own document needs
   figures by nature and by function, the balance sheet (accounts) and the stages (HRM2), or an
   `absent` entry naming the pages inspected.
+- **Each figure once:** a split commune's windows hold the documents of the neighbouring years
+  as context, but each extracts only its own years (`.meta/years.json`), so one task reads each
+  year. Within a task, `check-rows` rejects the same figure from two documents (rounded or not)
+  unless the rows mark different versions (`version`: proposed, adopted, supplementary). In the
+  LU run with Sonnet, 2.6 % of the figures had been read twice with different values, nearly all
+  the same figure in a rounded printing.
 - **Plan columns are not budgets:** `own:false` figures (and `also`) must be for a year up to the
   document's own year; later years come from the plan columns of a financial plan (AFP `P`) and
   are rejected.
@@ -50,7 +56,7 @@ Tasks and job outputs live outside git (default: `$(dirname "$RAW_DATA_DIR")/run
 
 ```bash
 # 1. Build the container image (PyMuPDF 1.28.2 + pdf-png + check-rows)
-docker build -t tractanda-fin:11 extract/finance/image
+docker build -t tractanda-fin:12 extract/finance/image
 
 # 2. Generate isolated tasks with pre-rendered text outside git
 uv run python extract/finance/build_tasks.py pilot3 deep 1056 1024 4006 4182 2043 501

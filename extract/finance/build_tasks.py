@@ -63,7 +63,7 @@ KEYS = {
     "deep": CORE + STAGED + NATURE + FUNCTIONS + BALANCE,
 }
 
-IMAGE = os.environ.get("FIN_IMAGE", "tractanda-fin:9")
+IMAGE = os.environ.get("FIN_IMAGE", "tractanda-fin:10")
 
 TASK_TOML = """version = "1.0"
 artifacts = [{{ source = "/workspace" }}]

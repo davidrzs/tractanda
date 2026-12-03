@@ -60,6 +60,8 @@ def test_harbor_identity_mismatch_warns_without_forcing_sign_flip(tmp_path, monk
                 "doc": "d01",
                 "std": "HRM2",
                 "unit": 1,
+                "sign": "as_printed",
+                "sign_evidence": "Gesamtergebnis",
                 "fig": {
                     "expense": [1000, 1, "1'000.00", "Total Aufwand"],
                     "revenue": [1200, 1, "1'200.00", "Total Ertrag"],
@@ -174,6 +176,8 @@ def test_harbor_hrm_std_mismatch_warns_and_preserves_notes(tmp_path, monkeypatch
                         "doc": "d01",
                         "std": "HRM1",
                         "unit": 1,
+                        "sign": "as_printed",
+                        "sign_evidence": "Ergebnis aus betrieblicher Tätigkeit",
                         "fig": {
                             "stage_activity": [
                                 1200,
@@ -212,56 +216,47 @@ def test_build_tasks_deep_keys_include_net_functions_balance_total_and_net_debt(
     assert "net_debt" in bt.KEYS["deep"]
 
 
-def test_harbor_deep_mode_warns_when_detail_tables_missing(tmp_path, monkeypatch):
-    import pymupdf
-
-    cr = load_check_rows()
-    ws = tmp_path / "ws"
-    raw = tmp_path / "raw"
-    (ws / ".meta").mkdir(parents=True)
-    (ws / "text").mkdir(parents=True)
-    raw.mkdir()
-
-    sha = "c" * 64
-    with pymupdf.open() as pdf:
-        page = pdf.new_page(width=595, height=842)
-        page.insert_text((72, 72), "Gesamtergebnis 500.00", fontsize=11)
-        pdf.save(raw / f"{sha}.pdf")
-
-    (ws / ".meta/docs.json").write_text(
-        json.dumps(
-            [{"id": "d01", "sha256": sha, "years": "2024", "sections": {"accounts": [[1, 1]]}}]
-        )
-    )
-    (ws / ".meta/keys.json").write_text(json.dumps(["result", "n30", "f0_exp", "balance_total"]))
-    (ws / "rows.jsonl").write_text(
-        json.dumps(
-            {
-                "year": 2024,
-                "kind": "accounts",
-                "doc": "d01",
-                "std": "HRM2",
-                "unit": 1,
-                "fig": {"result": [500, 1, "500.00", "Gesamtergebnis"]},
-            }
-        )
-        + "\n"
-    )
-    out = tmp_path / "verifier"
-    monkeypatch.setattr(cr, "HOME", ws)
-    monkeypatch.setattr(cr, "RAW", raw)
-    monkeypatch.setattr(cr, "ROWS", ws / "rows.jsonl")
-
-    rc = cr.check(str(out))
-    assert rc == 0
-    details = json.loads((out / "details.json").read_text())
-    assert not details["problems"]
-    assert any("no nature-group" in w for w in details["warnings"])
-    assert any("no function-group" in w for w in details["warnings"])
-    assert any("no balance-sheet" in w for w in details["warnings"])
+def test_deep_mode_requires_detail_tables_or_absent(tmp_path, monkeypatch):
+    lines = ["(+ Ertragsüberschuss / - Aufwandüberschuss)", "Gesamtergebnis 500.00"]
+    keys = ["result", "n30", "f0_exp", "balance_total", "stage_activity"]
+    row = {
+        "year": 2024,
+        "kind": "accounts",
+        "doc": "d01",
+        "std": "HRM2",
+        "unit": 1,
+        "sign": "as_printed",
+        "sign_evidence": "(+ Ertragsüberschuss / - Aufwandüberschuss)",
+        "fig": {"result": [500, 1, "500.00", "Gesamtergebnis"]},
+    }
+    rc, details = run_check_rows(tmp_path, monkeypatch, lines, keys, [row], years="2024")
+    assert rc == 1
+    for table in ("nature", "function", "balance", "stages"):
+        assert any(f"no {table} figures" in p for p in details["problems"])
 
 
-def run_check_rows(tmp_path, monkeypatch, lines, keys, rows):
+def test_deep_mode_accepts_tables_declared_absent(tmp_path, monkeypatch):
+    lines = ["(+ Ertragsüberschuss / - Aufwandüberschuss)", "Gesamtergebnis 500.00"]
+    keys = ["result", "n30", "f0_exp", "balance_total", "stage_activity"]
+    row = {
+        "year": 2024,
+        "kind": "accounts",
+        "doc": "d01",
+        "std": "HRM2",
+        "unit": 1,
+        "sign": "as_printed",
+        "sign_evidence": "(+ Ertragsüberschuss / - Aufwandüberschuss)",
+        "fig": {"result": [500, 1, "500.00", "Gesamtergebnis"]},
+        "absent": {"nature": [1], "function": [1], "balance": [1], "stages": [1]},
+    }
+    rc, details = run_check_rows(tmp_path, monkeypatch, lines, keys, [row], years="2024")
+    assert rc == 0, details["problems"]
+    bad = dict(row, absent={"nature": [9]})
+    rc, details = run_check_rows(tmp_path / "b", monkeypatch, lines, keys, [bad], years="2024")
+    assert any("absent nature needs the pages inspected" in p for p in details["problems"])
+
+
+def run_check_rows(tmp_path, monkeypatch, lines, keys, rows, years="2020"):
     """check-rows on one generated page holding `lines`, with `rows` as rows.jsonl."""
     import pymupdf
 
@@ -279,7 +274,7 @@ def run_check_rows(tmp_path, monkeypatch, lines, keys, rows):
         pdf.save(raw / f"{sha}.pdf")
     (ws / ".meta/docs.json").write_text(
         json.dumps(
-            [{"id": "d01", "sha256": sha, "years": "2020", "sections": {"accounts": [[1, 1]]}}]
+            [{"id": "d01", "sha256": sha, "years": years, "sections": {"accounts": [[1, 1]]}}]
         )
     )
     (ws / ".meta/keys.json").write_text(json.dumps(keys))
@@ -295,8 +290,19 @@ def run_check_rows(tmp_path, monkeypatch, lines, keys, rows):
 STAGES = ["stage_activity", "stage_finance", "stage_ordinary", "stage_extraordinary", "result"]
 
 
-def staged_row(fig):
-    return {"year": 2020, "kind": "accounts", "doc": "d01", "std": "HRM2", "unit": 1, "fig": fig}
+def staged_row(fig, sign="as_printed", evidence=None):
+    """A row of 2020 accounts; the sign evidence defaults to the first figure's label."""
+    evidence = evidence or next(iter(fig.values()))[3]
+    return {
+        "year": 2020,
+        "kind": "accounts",
+        "doc": "d01",
+        "std": "HRM2",
+        "unit": 1,
+        "sign": sign,
+        "sign_evidence": evidence,
+        "fig": fig,
+    }
 
 
 def test_stage_keys_are_named_by_content():
@@ -394,3 +400,72 @@ def test_self_financing_from_cash_flow_statement_is_a_problem(tmp_path, monkeypa
     )
     assert rc == 1
     assert any("cash-flow statement" in p for p in details["problems"])
+
+
+def result_row(value, printed, sign, evidence, label="Jahresergebnis"):
+    return staged_row({"result": [value, 1, printed, label]}, sign=sign, evidence=evidence)
+
+
+def test_result_sign_must_be_declared(tmp_path, monkeypatch):
+    lines = ["Jahresergebnis 226'157.40"]
+    row = result_row(226157.4, "226'157.40", "as_printed", "Jahresergebnis")
+    del row["sign"]
+    rc, details = run_check_rows(tmp_path, monkeypatch, lines, ["result"], [row])
+    assert rc == 1
+    assert any("sign must be one of" in p for p in details["problems"])
+
+
+def test_inverted_convention_with_evidence_passes(tmp_path, monkeypatch):
+    lines = ["Jahresergebnis (-Gewinn, +Verlust)", "Jahresergebnis -226'157.40"]
+    row = result_row(226157.4, "-226'157.40", "inverted", "(-Gewinn, +Verlust)")
+    rc, details = run_check_rows(tmp_path, monkeypatch, lines, ["result"], [row])
+    assert rc == 0, details["problems"]
+
+
+def test_as_printed_against_inverted_evidence_is_a_problem(tmp_path, monkeypatch):
+    # The pattern of Emmen in the LU run of 2026-12-03: an inverted table read as printed.
+    lines = ["Jahresergebnis (-Gewinn, +Verlust)", "Jahresergebnis -226'157.40"]
+    row = result_row(-226157.4, "-226'157.40", "as_printed", "(-Gewinn, +Verlust)")
+    rc, details = run_check_rows(tmp_path, monkeypatch, lines, ["result"], [row])
+    assert rc == 1
+    assert any("prints a surplus with a minus" in p for p in details["problems"])
+
+
+@pytest.mark.parametrize(
+    ("value", "printed", "sign", "message"),
+    [
+        (226157.4, "-226'157.40", "as_printed", "differ in sign"),
+        (-226157.4, "-226'157.40", "inverted", "keeps the sign"),
+        (-226157.4, "-226'157.40", "by_label", "without a sign"),
+    ],
+)
+def test_result_must_follow_its_declared_sign(tmp_path, monkeypatch, value, printed, sign, message):
+    lines = ["Aufwand- / Ertragsüberschuss", f"Jahresergebnis {printed}"]
+    row = result_row(value, printed, sign, "Aufwand- / Ertragsüberschuss")
+    rc, details = run_check_rows(tmp_path, monkeypatch, lines, ["result"], [row])
+    assert rc == 1
+    assert any(message in p for p in details["problems"])
+
+
+def test_deficit_by_label_passes(tmp_path, monkeypatch):
+    lines = ["Aufwandüberschuss 549'396"]
+    row = result_row(-549396, "549'396", "by_label", "Aufwandüberschuss", label="Aufwandüberschuss")
+    rc, details = run_check_rows(tmp_path, monkeypatch, lines, ["result"], [row])
+    assert rc == 0, details["problems"]
+
+
+def test_sign_evidence_must_be_printed_near_the_result(tmp_path, monkeypatch):
+    lines = [
+        "Erfolgsrechnung der Einwohnergemeinde, Zusammenzug nach Sachgruppen",
+        "Jahresergebnis 226'157.40",
+    ]
+    row = result_row(226157.4, "226'157.40", "as_printed", "(+ Gewinn / - Verlust)")
+    rc, details = run_check_rows(tmp_path, monkeypatch, lines, ["result"], [row])
+    assert rc == 1
+    assert any("not found on d01" in p for p in details["problems"])
+
+
+def test_sign_evidence_on_a_scan_is_not_searched(tmp_path, monkeypatch):
+    row = result_row(226157.4, "226'157.40", "as_printed", "(+ Gewinn / - Verlust)")
+    _, details = run_check_rows(tmp_path, monkeypatch, [], ["result"], [row])
+    assert not any("sign_evidence" in p for p in details["problems"])

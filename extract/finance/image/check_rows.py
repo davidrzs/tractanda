@@ -10,7 +10,7 @@ import os
 import re
 import sys
 import unicodedata
-from collections import Counter
+from collections import Counter, defaultdict
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -35,6 +35,31 @@ STAGE_1 = (
 STAGE_12 = ("operatives ergebnis", "resultat operationnel", "risultato ordinario")
 # The cash-flow statement, which is not where self-financing is printed.
 CASH_FLOW = ("geldfluss", "flux de tresorerie", "flussi di liquidita", "flusso di liquidita")
+# Results, whose printed sign depends on the table's convention, declared in `sign`.
+RESULTS = (
+    "result",
+    "result_general",
+    "stage_activity",
+    "stage_finance",
+    "stage_ordinary",
+    "stage_extraordinary",
+)
+SIGNS = ("as_printed", "inverted", "by_label")
+# Printed words that announce an inverted convention: a surplus written with a minus.
+INVERTED = re.compile(
+    r"[-–]\s*(gewinn|ertrag|excedent de (revenus|produits)|avanzo)"
+    r"|\+\s*(verlust|aufwand|excedent de charges|disavanzo)"
+)
+# The detail tables of deep mode, which a year needs as figures or declared `absent`.
+DETAIL = ("nature", "function", "balance", "stages")
+BALANCE_KEYS = (
+    "assets_financial",
+    "assets_admin",
+    "balance_total",
+    "liabilities",
+    "equity",
+    "net_debt",
+)
 
 
 def clean(s: str) -> str:
@@ -168,6 +193,39 @@ def misnamed(key: str, label: str) -> str | None:
     return None
 
 
+def table_of(key: str) -> str | None:
+    """The deep-mode detail table a key belongs to, if any."""
+    if re.fullmatch(r"n\d\d", key):
+        return "nature"
+    if re.fullmatch(r"f\d_(exp|rev|net)", key):
+        return "function"
+    if key in BALANCE_KEYS:
+        return "balance"
+    if key.startswith("stage_"):
+        return "stages"
+    return None
+
+
+def squash(s: str) -> str:
+    return re.sub(r"\s+", "", plain(s))
+
+
+def printed_near(doc, text_pages: dict, cache: dict, page_no: int, text: str) -> bool | None:
+    """Whether `text` is printed on page_no or the two pages before it; None when none of those
+    pages has a text layer or OCR text (a scan read from the image)."""
+    want = squash(text)
+    readable = False
+    for p in range(page_no, max(page_no - 2, 1) - 1, -1):
+        if not 1 <= p <= len(doc):
+            continue
+        ground(doc, text_pages, cache, p, "", "")  # fills the cache for page p
+        state, raw_text, rows = cache[p]
+        readable = readable or state == "text" or bool(text_pages.get(p))
+        if want in squash(raw_text) or want in squash(" ".join(rows)):
+            return True
+    return False if readable else None
+
+
 def near(a: float, b: float, unit: int = 1) -> bool:
     return abs(a - b) <= max(1.0 * unit, 0.0005 * max(abs(a), abs(b)))
 
@@ -223,6 +281,11 @@ def check(as_json: str | None = None) -> int:
     notes: list[dict] = []
     opened: dict[str, tuple[pymupdf.Document, dict[int, list[str]], dict]] = {}
     merged: dict[tuple[int, str, str], dict[str, tuple[float, int, str]]] = {}
+    own_years: set[tuple[int, str]] = set()
+    hrm2_years: set[tuple[int, str]] = set()
+    income_years: set[tuple[int, str]] = set()
+    tables: dict[tuple[int, str], set[str]] = defaultdict(set)
+    declared: dict[tuple[int, str], set[str]] = defaultdict(set)
 
     for _, row in rows:
         scope = row.get("scope", "total")
@@ -282,6 +345,32 @@ def check(as_json: str | None = None) -> int:
             )
         doc, text_pages, cache = opened[doc_id]
         values = merged.setdefault((row["year"], row["kind"], scope), {})
+        yk = (row["year"], row["kind"])
+        if row.get("own", True) is not False:
+            own_years.add(yk)
+            if std == "HRM2":
+                hrm2_years.add(yk)
+        if any(k in figures for k in ("result", "result_general", "expense", "revenue")):
+            income_years.add(yk)
+        for k in figures:
+            if t := table_of(k):
+                tables[yk].add(t)
+        absent = row.get("absent")
+        if absent is not None:
+            if not isinstance(absent, dict) or any(t not in DETAIL for t in absent):
+                problems.append(f"{where}: absent maps {', '.join(DETAIL)} to the pages inspected")
+            else:
+                for t, pages in absent.items():
+                    if (
+                        isinstance(pages, list)
+                        and pages
+                        and all(isinstance(p, int) and 1 <= p <= len(doc) for p in pages)
+                    ):
+                        declared[yk].add(t)
+                    else:
+                        problems.append(
+                            f"{where}: absent {t} needs the pages inspected in {doc_id} (1-{len(doc)})"
+                        )
 
         for key, entry in figures.items():
             if key not in keys:
@@ -332,6 +421,58 @@ def check(as_json: str | None = None) -> int:
                     "std": row.get("std", "?"),
                 }
             )
+
+        # The sign of the results: the convention the table prints, quoted from the page, and
+        # every result checked against it.
+        results = {
+            k: e
+            for k, e in figures.items()
+            if k in RESULTS
+            and isinstance(e, list)
+            and len(e) == 4
+            and isinstance(e[0], (int, float))
+        }
+        if results:
+            sign = row.get("sign")
+            evidence = row.get("sign_evidence")
+            if sign not in SIGNS:
+                problems.append(
+                    f"{where}: sign must be one of {', '.join(SIGNS)} (how this table prints the sign of its results)"
+                )
+            elif not isinstance(evidence, str) or sum(ch.isalpha() for ch in evidence) < 4:
+                problems.append(
+                    f"{where}: sign_evidence must quote the printed words that show the sign convention"
+                )
+            else:
+                if sign == "as_printed" and INVERTED.search(plain(evidence)):
+                    problems.append(
+                        f"{where}: sign_evidence {evidence!r} prints a surplus with a minus, but sign is as_printed"
+                    )
+                page_no = (results.get("result") or next(iter(results.values())))[1]
+                if (
+                    isinstance(page_no, int)
+                    and printed_near(doc, text_pages, cache, page_no, evidence) is False
+                ):
+                    problems.append(
+                        f"{where}: sign_evidence {evidence!r} not found on {doc_id} p{max(page_no - 2, 1)}-{page_no}"
+                    )
+                for k, (value, _, printed, _) in results.items():
+                    parsed = parse_number(printed)
+                    if not value or parsed is None or parsed == 0:
+                        continue
+                    minus = parsed < 0
+                    if sign == "as_printed" and (value < 0) != minus:
+                        problems.append(
+                            f"{where} {k}: sign as_printed, but value {value} and printed {printed!r} differ in sign"
+                        )
+                    elif sign == "inverted" and (value < 0) == minus:
+                        problems.append(
+                            f"{where} {k}: sign inverted, but value {value} keeps the sign of printed {printed!r}"
+                        )
+                    elif sign == "by_label" and minus:
+                        problems.append(
+                            f"{where} {k}: sign by_label needs a number printed without a sign, not {printed!r}"
+                        )
 
         for item in row.get("also") or []:
             if not (isinstance(item, list) and len(item) == 4):
@@ -482,31 +623,20 @@ def check(as_json: str | None = None) -> int:
                     f"{where}: {name} does not hold ({v[a]:.0f} + {v[b]:.0f} != {v[r]:.0f})"
                 )
 
-    if "n30" in keys and merged:
-        all_fig_keys = {k for vals in merged.values() for k in vals}
-        has_income_rows = any(
-            any(k in vals for k in ("expense", "revenue", "result")) for vals in merged.values()
-        )
-        has_accounts_rows = any(kind == "accounts" for _, kind, _ in merged)
-        if has_income_rows and not any(
-            k.startswith("n") and len(k) == 3 and k[1:].isdigit() for k in all_fig_keys
-        ):
-            warnings.append(
-                "deep mode: no nature-group figures (n30-n49) extracted; verify whether Artengliederung / par nature tables are printed"
-            )
-        if has_income_rows and not any(
-            k.startswith("f") and ("_exp" in k or "_rev" in k or "_net" in k) for k in all_fig_keys
-        ):
-            warnings.append(
-                "deep mode: no function-group figures (f0-f9) extracted; verify whether Funktionale Gliederung / par fonction (0-9) tables are printed"
-            )
-        if has_accounts_rows and not any(
-            k in all_fig_keys
-            for k in ("assets_financial", "assets_admin", "balance_total", "liabilities", "equity")
-        ):
-            warnings.append(
-                "deep mode: no balance-sheet figures extracted for accounts rows; verify whether a Bilanz / Bilan is printed"
-            )
+    # Deep mode: every year/kind read from its own document has its detail tables, as figures or
+    # declared absent with the pages inspected.
+    if "n30" in keys:
+        for year, kind in sorted(own_years & income_years):
+            need = ["nature", "function"]
+            if kind == "accounts":
+                need.append("balance")
+            if (year, kind) in hrm2_years:
+                need.append("stages")
+            for t in need:
+                if t not in tables[(year, kind)] and t not in declared[(year, kind)]:
+                    problems.append(
+                        f'{year} {kind}: no {t} figures; extract the table or declare it with "absent": {{"{t}": [pages inspected]}}'
+                    )
 
     for g in gaps:
         where_yk = (g["year"], g["kind"])

@@ -26,6 +26,14 @@ Tasks and job outputs live outside git (default: `$(dirname "$RAW_DATA_DIR")/run
     Rejected outright: row labels that are not printed words (fewer than 4 letters), labels
     that name another stage than their key, self-financing taken from the cash-flow statement,
     and `stage_activity` / `stage_ordinary` swapped (the stages add up only the other way round).
+- **The sign convention is declared per table** (`sign`: `as_printed`, `inverted` or `by_label`,
+  with `sign_evidence` quoted from the result's page or the two before it). `check-rows` checks
+  every result against it and rejects `as_printed` when the quoted words print a surplus with a
+  minus (`(-Gewinn, +Verlust)`). In the LU run of 2026-12-03, 4 % of the results had the wrong
+  sign, most where the table was inverted and the printed sign was kept.
+- **Detail tables are required in deep mode:** each year/kind read from its own document needs
+  figures by nature and by function, the balance sheet (accounts) and the stages (HRM2), or an
+  `absent` entry naming the pages inspected.
 - **Stage keys are named by content** (`stage_activity`, `stage_finance`, `stage_ordinary`,
   `stage_extraordinary`): "operating" and "operativ" are false friends across the languages;
   German "Operatives Ergebnis" is stages 1 + 2, Italian "Risultato operativo" stage 1. Runs
@@ -36,7 +44,7 @@ Tasks and job outputs live outside git (default: `$(dirname "$RAW_DATA_DIR")/run
 
 ```bash
 # 1. Build the container image (PyMuPDF 1.28.2 + pdf-png + check-rows)
-docker build -t tractanda-fin:9 extract/finance/image
+docker build -t tractanda-fin:10 extract/finance/image
 
 # 2. Generate isolated tasks with pre-rendered text outside git
 uv run python extract/finance/build_tasks.py pilot3 deep 1056 1024 4006 4182 2043 501

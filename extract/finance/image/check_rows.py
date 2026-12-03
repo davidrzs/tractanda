@@ -623,6 +623,41 @@ def check(as_json: str | None = None) -> int:
                     f"{where}: {name} does not hold ({v[a]:.0f} + {v[b]:.0f} != {v[r]:.0f})"
                 )
 
+    # Comparison columns hold earlier years. Figures for a later year than the document's own come
+    # from a plan column (Finanzplan, AFP "P"): forecasts, not budgets. A document's own year is
+    # the latest year of its own rows, else the first year it is about.
+    own_of: dict[str, int] = {}
+    budgets_of: dict[str, set[int]] = defaultdict(set)
+    for _, row in rows:
+        if row.get("own", True) is not False and row.get("doc") in listed:
+            own_of[row["doc"]] = max(own_of.get(row["doc"], row["year"]), row["year"])
+            if row["kind"] == "budget":
+                budgets_of[row["doc"]].add(row["year"])
+    for doc_id, d in listed.items():
+        first = sorted(int(y) for y in re.findall(r"(?:19|20)\d\d", d.get("years") or ""))
+        if doc_id not in own_of and first:
+            own_of[doc_id] = first[0]
+    for _, row in rows:
+        doc_id = row.get("doc")
+        if doc_id not in own_of:
+            continue
+        later = [(row["year"], row["kind"])] if row.get("own", True) is False else []
+        later += [
+            (item[0], item[1])
+            for item in row.get("also") or []
+            if isinstance(item, list) and len(item) == 4 and isinstance(item[0], int)
+        ]
+        for year, kind in later:
+            if year > own_of[doc_id]:
+                problems.append(
+                    f"{year} {kind}: comparison figures from {doc_id}, a document of {own_of[doc_id]}, are for a later year: a plan column (Finanzplan, AFP 'P') is a forecast, not a budget; leave it out"
+                )
+    for doc_id, years in budgets_of.items():
+        if len(years) > 1:
+            warnings.append(
+                f"{doc_id} has own budget rows for {', '.join(map(str, sorted(years)))}; a budget document has one budget year, and plan columns are not budgets"
+            )
+
     # Deep mode: every year/kind read from its own document has its detail tables, as figures or
     # declared absent with the pages inspected.
     if "n30" in keys:

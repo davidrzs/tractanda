@@ -469,3 +469,64 @@ def test_sign_evidence_on_a_scan_is_not_searched(tmp_path, monkeypatch):
     row = result_row(226157.4, "226'157.40", "as_printed", "(+ Gewinn / - Verlust)")
     _, details = run_check_rows(tmp_path, monkeypatch, [], ["result"], [row])
     assert not any("sign_evidence" in p for p in details["problems"])
+
+
+def budget_row(year, value, own=True, also=None):
+    row = {
+        "year": year,
+        "kind": "budget",
+        "doc": "d01",
+        "std": "HRM2",
+        "unit": 1,
+        "sign": "as_printed",
+        "sign_evidence": "Gesamtergebnis",
+        "fig": {"result": [value, 1, f"{value:,}".replace(",", "'"), "Gesamtergebnis"]},
+    }
+    if not own:
+        row["own"] = False
+    if also:
+        row["also"] = also
+    return row
+
+
+PLAN_PAGE = [
+    "Aufgaben- und Finanzplan 2021 - 2024: Budget 2021, Planjahre 2022 bis 2024 (P)",
+    "Gesamtergebnis -993'128 982'351 41'483 -120'000",
+]
+
+
+def test_plan_columns_are_not_budgets(tmp_path, monkeypatch):
+    # The pattern of Emmen with Sonnet on 2026-12-03: AFP plan years taken as later budgets.
+    rows = [budget_row(2021, -120000), budget_row(2022, -993128, own=False)]
+    rc, details = run_check_rows(
+        tmp_path, monkeypatch, PLAN_PAGE, ["result"], rows, years="2021,2022,2023,2024"
+    )
+    assert rc == 1
+    assert any("2022 budget: comparison figures from d01" in p for p in details["problems"])
+
+
+def test_plan_years_in_also_are_not_budgets(tmp_path, monkeypatch):
+    rows = [budget_row(2021, -120000, also=[[2023, "budget", 982351, "982'351"]])]
+    rc, details = run_check_rows(
+        tmp_path, monkeypatch, PLAN_PAGE, ["result"], rows, years="2021,2022,2023,2024"
+    )
+    assert rc == 1
+    assert any("2023 budget: comparison figures" in p for p in details["problems"])
+
+
+def test_plan_year_without_own_row_uses_the_first_year(tmp_path, monkeypatch):
+    rows = [budget_row(2022, -993128, own=False)]
+    _, details = run_check_rows(
+        tmp_path, monkeypatch, PLAN_PAGE, ["result"], rows, years="2021,2022,2023,2024"
+    )
+    assert any("a document of 2021" in p for p in details["problems"])
+
+
+def test_earlier_comparison_columns_pass(tmp_path, monkeypatch):
+    page = [
+        "Budget 2022 mit Vergleich Budget 2021 und Rechnung 2020 der Einwohnergemeinde",
+        "Gesamtergebnis -120'000 41'483",
+    ]
+    rows = [budget_row(2022, -120000), budget_row(2021, 41483, own=False)]
+    _, details = run_check_rows(tmp_path, monkeypatch, page, ["result"], rows, years="2022")
+    assert not any("comparison figures" in p for p in details["problems"]), details["problems"]

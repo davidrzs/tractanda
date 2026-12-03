@@ -34,6 +34,12 @@ Tasks and job outputs live outside git (default: `$(dirname "$RAW_DATA_DIR")/run
 - **Detail tables are required in deep mode:** each year/kind read from its own document needs
   figures by nature and by function, the balance sheet (accounts) and the stages (HRM2), or an
   `absent` entry naming the pages inspected.
+- **Plan columns are not budgets:** `own:false` figures (and `also`) must be for a year up to the
+  document's own year; later years come from the plan columns of a financial plan (AFP `P`) and
+  are rejected.
+- **Model:** Claude Sonnet 5.5. On seven tasks where Claude Haiku 5.5 had failed (2026-12-03),
+  Sonnet finished all without open problems, took the whole-commune result where Haiku took the
+  general budget's, and returned twice the figures in half the time, at about 6.4 times the cost.
 - **Stage keys are named by content** (`stage_activity`, `stage_finance`, `stage_ordinary`,
   `stage_extraordinary`): "operating" and "operativ" are false friends across the languages;
   German "Operatives Ergebnis" is stages 1 + 2, Italian "Risultato operativo" stage 1. Runs
@@ -44,7 +50,7 @@ Tasks and job outputs live outside git (default: `$(dirname "$RAW_DATA_DIR")/run
 
 ```bash
 # 1. Build the container image (PyMuPDF 1.28.2 + pdf-png + check-rows)
-docker build -t tractanda-fin:10 extract/finance/image
+docker build -t tractanda-fin:11 extract/finance/image
 
 # 2. Generate isolated tasks with pre-rendered text outside git
 uv run python extract/finance/build_tasks.py pilot3 deep 1056 1024 4006 4182 2043 501
@@ -54,7 +60,7 @@ RUNS_DIR="$(dirname "$RAW_DATA_DIR")/runs/harbor-finance"
 HARBOR_REPO=/path/to/harbor-env CLAUDE_OAUTH_ENV=/path/to/.env \
   extract/finance/run.sh pilot3 \
   "$RUNS_DIR/tasks/pilot3" \
-  "$RUNS_DIR/jobs" 6 claude-haiku-5-5 \
+  "$RUNS_DIR/jobs" 20 claude-sonnet-5-5 \
   --ae CLAUDE_CODE_AUTO_COMPACT_WINDOW=90000
 
 # 4. Report usage & score against official cantonal datasets (LU, AG, BE)

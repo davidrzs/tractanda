@@ -14,6 +14,7 @@ Tasks are always written outside git (default: `<RAW_DATA_DIR>/../runs/harbor-fi
 so hardlinks stay on the same filesystem as the raw PDFs and never touch DATA_DIR).
 """
 
+import hashlib
 import html
 import json
 import multiprocessing
@@ -409,6 +410,7 @@ def build_commune(cfg: dict) -> list[str]:
     instruction: str = cfg["instruction"]
     keys_text: str = cfg["keys_text"]
     hosts: str = cfg["hosts"]
+    run_meta: str = cfg["run_meta"]
 
     db = sqlite3.connect(f"file:{serving_db}?mode=ro", uri=True)
     text_db = sqlite3.connect(f"file:{text_db_path}?mode=ro", uri=True) if text_db_path else None
@@ -460,6 +462,7 @@ def build_commune(cfg: dict) -> list[str]:
             (ws / "docs.tsv").write_text("\n".join(tsv) + "\n")
             (ws / ".meta/docs.json").write_text(json.dumps(docs, ensure_ascii=False))
             (ws / ".meta/keys.json").write_text(json.dumps(KEYS[variant]))
+            (ws / ".meta/run.json").write_text(run_meta)
             window = re.fullmatch(r"-(\d{4})_(\d{4})", suffix)
             years_note = ""
             if window:
@@ -554,6 +557,20 @@ def main() -> None:
 
     instruction = (HERE / "instruction.md").read_text()
     keys_text = (HERE / f"keys-{variant}.md").read_text()
+    # The prompt version names what the agent was given and checked against: the instruction, the
+    # keys and the checker. The import keys every figure by it, as classification keys answers.
+    from opencommune.release import code_commit
+
+    checker = (HERE / "image/check_rows.py").read_bytes()
+    digest = hashlib.sha256(instruction.encode() + keys_text.encode() + checker).hexdigest()
+    run_meta = json.dumps(
+        {
+            "prompt_version": f"finance-{variant}-{digest[:12]}",
+            "git_commit": code_commit(),
+            "image": IMAGE,
+            "variant": variant,
+        }
+    )
     hosts = ", ".join(
         f'"{h}"' for h in os.environ.get("ALLOWED_HOSTS", "api.anthropic.com").split(",")
     )
@@ -575,6 +592,7 @@ def main() -> None:
             "instruction": instruction,
             "keys_text": keys_text,
             "hosts": hosts,
+            "run_meta": run_meta,
         }
         for bfs in ids
     ]

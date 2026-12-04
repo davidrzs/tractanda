@@ -3,7 +3,8 @@
 For each commune and year, `build` takes the newest task whose own years cover it (a task without
 a window covers all), so a task run again for one window replaces that window only. When check-rows
 left problems in that task, the year gets no figures until it runs again: an older task does not
-stand in for it. A figure the agent recorded more than once (several documents, versions) becomes
+stand in for it. A task check-rows never ran on (the agent stopped first) is no reading and is
+passed over. A figure the agent recorded more than once (several documents, versions) becomes
 one:
 
 1. the adopted version before an unversioned figure, a supplementary budget and a proposal;
@@ -52,7 +53,8 @@ def _chooser(process: sqlite3.Connection):
         "SELECT job, task, bfs_id, year_from, year_to, problems, coalesce(finished_at, ''), "
         "imported_at FROM finance_tasks"
     ):
-        by_commune[bfs].append((f"{finished} {imported}", job, task, lo, hi, problems))
+        if problems is not None:  # None: check-rows never ran (the agent stopped), no reading
+            by_commune[bfs].append((f"{finished} {imported}", job, task, lo, hi, problems))
     for tasks in by_commune.values():
         tasks.sort(reverse=True)  # newest first
 

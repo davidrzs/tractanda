@@ -495,6 +495,8 @@ def test_build_takes_each_year_from_the_newest_task_covering_it(tmp_path, monkey
         finished="2026-12-04T10:00:00Z",
         gaps=(),
     )
+    # a newer task check-rows never ran on (the agent stopped) is no reading: lu-b stays
+    add_finance(process, [], problems=None, job="lu-d", finished="2026-12-05T10:00:00Z", gaps=())
     build.run(tmp_path / "serving.db", main, process)
     with sqlite3.connect(tmp_path / "serving.db") as db:
         assert db.execute("SELECT year, kind, hundredths FROM finance_values").fetchall() == [

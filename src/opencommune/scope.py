@@ -2,9 +2,9 @@
 
 A page is in scope when it lies inside a section of one of `TYPES` and its document is neither a
 bulletin nor from a private body. Sections come from the serving database, text from text.db. A
-page whose text has fewer than `MIN_CHARS` non-space characters has no usable text; OCR is to give
-it some. OCR, the privacy check and the index all take their pages from `pages`, so they agree on
-which pages and which text.
+page whose text has fewer than `MIN_CHARS` non-space characters has no usable text, and neither has
+a text layer that is there but garbled (`garbled`); OCR is to give them text. OCR, the privacy
+check and the index all take their pages from `pages`, so they agree on which pages and which text.
 """
 
 from __future__ import annotations
@@ -32,6 +32,36 @@ TYPES = (
 )
 # A page with less text has no usable text layer.
 MIN_CHARS = 20
+
+# Signs of a garbled text layer, on pages with enough text to tell. A font without a usable
+# character map gives glyph numbers instead of letters: control or private-use characters, letters
+# shifted by a fixed amount ("(UIROJVUHFKQXQJ" for "Erfolgsrechnung"), or a substitution in which
+# punctuation stands for letters and digits ("AB&\"ABCDD"). Ordinary text in the four languages
+# has few of these characters and about two letters in five are vowels; tables of figures have few
+# letters, so the vowel test needs enough of them. extract/finance/build_tasks.py uses this rule;
+# the finance image cannot import it and has a copy (image/check_rows.py), which a test keeps the
+# same.
+GARBLED_MIN_CHARS = 200
+_ODD_SHARE = 0.15
+_CIPHER = frozenset('!"#$&+;<>?@[\\]^{}~')
+_CIPHER_SHARE = 0.05
+_VOWELS = frozenset("aeiouyäöüéèàêâîôûAEIOUYÄÖÜÉÈÀÊÂÎÔÛ")
+_VOWEL_LETTERS = 100
+_VOWEL_SHARE = 0.22
+
+
+def garbled(text: str | None) -> bool:
+    """Whether a text layer with at least GARBLED_MIN_CHARS non-space characters is not text."""
+    s = "".join((text or "").split())
+    if len(s) < GARBLED_MIN_CHARS:
+        return False
+    odd = sum(ord(c) < 32 or c == "\ufffd" or "\ue000" <= c <= "\uf8ff" for c in s)
+    if odd > _ODD_SHARE * len(s) or sum(c in _CIPHER for c in s) > _CIPHER_SHARE * len(s):
+        return True
+    letters = [c for c in s if c.isalpha()]
+    vowels = sum(c in _VOWELS for c in letters)
+    return len(letters) >= _VOWEL_LETTERS and vowels < _VOWEL_SHARE * len(letters)
+
 
 # A hyphen and a line break between two word characters; `join_split_words` checks the letters.
 _SPLIT = re.compile(r"(?<=\w)-\n(?=\w)")
@@ -118,7 +148,9 @@ class Page:
 
     @property
     def usable(self) -> bool:
-        return chars(self.plain) >= MIN_CHARS
+        """Enough text, and for a text layer, not garbled."""
+        plain = self.plain
+        return chars(plain) >= MIN_CHARS and not (self.source == "layer" and garbled(plain))
 
     @property
     def text(self) -> str:

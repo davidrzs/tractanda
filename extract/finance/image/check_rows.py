@@ -120,12 +120,31 @@ def parse_number(printed: str, *, allow_percent: bool = False) -> Decimal | None
         return None
 
 
+# A copy of opencommune.scope.garbled, which this image cannot import; a test keeps them the same.
+_CIPHER = frozenset('!"#$&+;<>?@[\\]^{}~')
+_VOWELS = frozenset("aeiouyäöüéèàêâîôûAEIOUYÄÖÜÉÈÀÊÂÎÔÛ")
+
+
+def garbled(text: str | None) -> bool:
+    """Whether a text layer with at least 200 non-space characters is not text."""
+    s = "".join((text or "").split())
+    if len(s) < 200:
+        return False
+    odd = sum(ord(c) < 32 or c == "\ufffd" or "\ue000" <= c <= "\uf8ff" for c in s)
+    if odd > 0.15 * len(s) or sum(c in _CIPHER for c in s) > 0.05 * len(s):
+        return True
+    letters = [c for c in s if c.isalpha()]
+    vowels = sum(c in _VOWELS for c in letters)
+    return len(letters) >= 100 and vowels < 0.22 * len(letters)
+
+
 def page_status(page: pymupdf.Page) -> str:
-    text = "".join(page.get_text().split())
+    raw = page.get_text()
+    text = "".join(raw.split())
     if len(text) < 80:
         return "sparse"
     bad = sum(1 for ch in text if ord(ch) < 32 or ch == "\ufffd" or "\ue000" <= ch <= "\uf8ff")
-    return "garbled" if bad > 0.15 * len(text) else "text"
+    return "garbled" if bad > 0.15 * len(text) or garbled(raw) else "text"
 
 
 def load_text_pages(ident: str) -> dict[int, list[str]]:
@@ -502,6 +521,18 @@ def check(as_json: str | None = None) -> int:
                 problems.append(f"{where}: also takes [year, kind, value, printed]")
                 continue
             ayear, akind, avalue, aprinted = item
+            parsed = parse_number(aprinted) if isinstance(aprinted, str) else None
+            if (
+                not isinstance(avalue, (int, float))
+                or isinstance(avalue, bool)
+                or parsed is None
+                or not near(abs(avalue), float(abs(parsed)) * unit, unit)
+            ):
+                problems.append(
+                    f"{where} also {ayear} {akind}: value {avalue!r} must be the number printed as "
+                    f"{aprinted!r} * unit {unit}"
+                )
+                continue
             page_no = figures.get("result", [0, None])[1]
             if (
                 page_no is not None

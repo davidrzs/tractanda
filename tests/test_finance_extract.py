@@ -125,6 +125,27 @@ def test_render_pdf_text_uses_ocr_fallback_for_sparse_pages(tmp_path):
     assert "Ergebnis  |  12'345.00" in content
 
 
+def test_render_pdf_text_takes_ocr_for_a_garbled_text_layer(tmp_path):
+    # The 2016 accounts of an LU commune: a text layer in a font without a character map.
+    import pymupdf
+
+    from tests.scope_data import GARBLED_LAYERS
+
+    bt = load_build_tasks()
+    pdf_path = tmp_path / "garbled.pdf"
+    with pymupdf.open() as doc:
+        page = doc.new_page(width=595, height=842)
+        for i, line in enumerate(GARBLED_LAYERS["substitution"].splitlines()):
+            page.insert_text((40, 60 + 14 * i), line, fontsize=9)
+        doc.save(pdf_path)
+    with pymupdf.open(pdf_path) as doc:
+        assert bt.page_status(doc[0]) == "garbled"
+    out_txt = tmp_path / "d01.txt"
+    counts = bt.render_pdf_text(pdf_path, "d01", out_txt, ocr_pages={1: "Total Aufwand 4'714'399"})
+    assert counts == (0, 1, 0)
+    assert "4'714'399" in out_txt.read_text()
+
+
 def test_harbor_hrm_std_mismatch_warns_and_preserves_notes(tmp_path, monkeypatch):
     import pymupdf
 
@@ -519,6 +540,18 @@ def test_plan_years_in_also_are_not_budgets(tmp_path, monkeypatch):
     assert any("2023 budget: comparison figures" in p for p in details["problems"])
 
 
+def test_also_values_are_numbers(tmp_path, monkeypatch):
+    # The pattern of a BE task on 2026-12-04: the printed text given as the value.
+    page = ["Budget 2022 mit Vergleich Budget 2021", "Gesamtergebnis -120'000 41'483"]
+    rows = [budget_row(2022, -120000, also=[[2021, "budget", "41'483", "41'483"]])]
+    rc, details = run_check_rows(tmp_path, monkeypatch, page, ["result"], rows, years="2022")
+    assert rc == 1
+    assert any(
+        "also 2021 budget: value" in p and "must be the number" in p for p in details["problems"]
+    )
+    assert not any(f.get("also_of") for f in details["figures"])
+
+
 def test_plan_year_without_own_row_uses_the_first_year(tmp_path, monkeypatch):
     rows = [budget_row(2022, -993128, own=False)]
     _, details = run_check_rows(
@@ -605,3 +638,13 @@ def test_different_values_need_versions(tmp_path, monkeypatch):
         tmp_path / "v", monkeypatch, RESULT_PAGE, ["result"], rows, ids=("d01", "d02")
     )
     assert rc == 0, details["problems"]
+
+
+def test_check_rows_judges_text_layers_like_the_text_stage():
+    from opencommune import scope
+    from tests.scope_data import CLEAN_LAYERS, GARBLED_LAYERS
+
+    cr = load_check_rows()
+    assert cr._CIPHER == scope._CIPHER and cr._VOWELS == scope._VOWELS
+    for text in [*GARBLED_LAYERS.values(), *CLEAN_LAYERS.values()]:
+        assert cr.garbled(text) == scope.garbled(text)

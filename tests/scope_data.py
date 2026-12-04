@@ -104,3 +104,27 @@ def privacy_db(path, serving, text, spans=lambda text: []):
         )
         db.commit()
     return path
+
+
+# Text layers from real finance and meeting documents, each line repeated to page length: garbled
+# ones (a font without a usable character map) and ordinary ones the rule must leave alone.
+GARBLED_LAYERS = {
+    # punctuation for letters and digits ("Laufende Rechnung" table of an LU commune)
+    "substitution": "!\"#$%&'(($)    *'&+&,'$\"-&#)     .'/$0%$1+\"2\n"
+    'AB&"ABCDD    ABDE$BE%E    ABCD!BDA!    ABC$%B"E%\n' * 4,
+    # letters shifted by 29 ("Erfolgsrechnung Rechnung Einwohnergemeinde")
+    "shifted": "(UIROJVUHFKQXQJ 5HFKQXQJ(LQZRKQHUJHPHLQGH *HPHLQGH)ULFN "
+    "(UIROJVUHFKQXQJ$UWHQJOLHGHUXQJ 5HFKQXQJ %XGJHW 5HFKQXQJ $XIZDQ\n" * 3,
+    # other letters for letters ("Gemeindeversammlung vom Donnerstag, 28. November 2024")
+    "other letters": "ĞŵĞŝŶĚĞǀĞƌƐĂŵŵůƵŶŐǀŽŵŽŶŶĞƌƐƚĂŐ͕ Ϯϴ͘ EŽǀĞŵďĞƌϮϬϮϰ͕ ϮϬ͘ ϬϬhŚƌ\n" * 5,  # noqa: RUF001
+}
+CLEAN_LAYERS = {
+    "german": "Die Erfolgsrechnung 2017 der Einwohnergemeinde schliesst mit einem "
+    "Aufwandsüberschuss von CHF 1‘056‘917.92 ab. Budgetiert war ein Ertragsüberschuss.\n" * 3,  # noqa: RUF001
+    "french": "Procès-verbal de la séance du Conseil communal du 22 avril 2026. Le budget "
+    "présente un excédent de charges; la commission des finances recommande de l'accepter.\n" * 3,
+    "figures": "9100   Allgemeine Gemeindesteuern        287’047     22’260’432       90’000\n"  # noqa: RUF001
+    "9610   Zinsen                            185’572         25’424      174’800\n" * 4,  # noqa: RUF001
+    "rules": "Stadtrat ________________________________________________ Protokoll Nr. 54\n"
+    "************** ****** Sitzung vom Donnerstag, 5. November 1998, 20.35 Uhr\n" * 3,
+}

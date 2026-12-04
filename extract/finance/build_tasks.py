@@ -64,7 +64,7 @@ KEYS = {
     "deep": CORE + STAGED + NATURE + FUNCTIONS + BALANCE,
 }
 
-IMAGE = os.environ.get("FIN_IMAGE", "tractanda-fin:12")
+IMAGE = os.environ.get("FIN_IMAGE", "tractanda-fin:13")
 
 TASK_TOML = """version = "1.0"
 artifacts = [{{ source = "/workspace" }}]
@@ -206,11 +206,14 @@ def load_ocr_pages(
 
 
 def page_status(page: pymupdf.Page) -> str:
-    text = "".join(page.get_text().split())
+    from opencommune.scope import garbled
+
+    raw = page.get_text()
+    text = "".join(raw.split())
     if len(text) < 80:
         return "sparse"
     bad = sum(1 for ch in text if ord(ch) < 32 or ch == "\ufffd" or "\ue000" <= ch <= "\uf8ff")
-    return "garbled" if bad > 0.15 * len(text) else "text"
+    return "garbled" if bad > 0.15 * len(text) or garbled(raw) else "text"
 
 
 def dominant_direction(page: pymupdf.Page) -> tuple[int, int]:

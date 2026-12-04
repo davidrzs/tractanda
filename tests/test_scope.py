@@ -1,7 +1,7 @@
 import pytest
 
 from opencommune import build, scope
-from tests.scope_data import A, D, serving_db, text_db
+from tests.scope_data import CLEAN_LAYERS, GARBLED_LAYERS, A, D, serving_db, text_db
 
 
 @pytest.mark.parametrize(
@@ -82,3 +82,23 @@ def test_an_ocr_answer_is_read_as_plain_text():
         "a" * 64, 1, ("accounts",), "ocr", "ocr:q", "<table><tr><td></td></tr></table>" * 5
     )
     assert not tags_only.usable
+
+
+@pytest.mark.parametrize("name", GARBLED_LAYERS)
+def test_a_garbled_text_layer_is_not_usable(name):
+    text = GARBLED_LAYERS[name]
+    assert scope.garbled(text)
+    assert not scope.Page(A, 1, ("accounts",), "layer", "layer:p", text).usable
+    # an OCR answer is the reading of the page image; the rule is for text layers only
+    assert scope.Page(A, 1, ("accounts",), "ocr", "ocr:q", text).usable
+
+
+@pytest.mark.parametrize("name", CLEAN_LAYERS)
+def test_an_ordinary_text_layer_is_usable(name):
+    text = CLEAN_LAYERS[name]
+    assert not scope.garbled(text)
+    assert scope.Page(A, 1, ("accounts",), "layer", "layer:p", text).usable
+
+
+def test_a_short_layer_is_not_judged():
+    assert not scope.garbled('!"#$&+;<>?@ AB&"ABCDD')

@@ -56,7 +56,7 @@ Tasks and job outputs live outside git (default: `$(dirname "$RAW_DATA_DIR")/run
 
 ```bash
 # 1. Build the container image (PyMuPDF 1.28.2 + pdf-png + check-rows)
-docker build -t tractanda-fin:12 extract/finance/image
+docker build -t tractanda-fin:13 extract/finance/image
 
 # 2. Generate isolated tasks with pre-rendered text outside git
 uv run python extract/finance/build_tasks.py pilot3 deep 1056 1024 4006 4182 2043 501

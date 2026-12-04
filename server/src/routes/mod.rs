@@ -20,6 +20,7 @@ pub fn router() -> Router<AppState> {
     let mut router = Router::new()
         .route("/api/communes", get(communes::list))
         .route("/api/communes/{bfs_id}", get(communes::detail))
+        .route("/api/communes/{bfs_id}/finances", get(communes::finances))
         .route("/api/register", get(communes::register))
         .route("/api/documents", get(documents::list))
         .route("/api/documents/{sha256}", get(documents::get))

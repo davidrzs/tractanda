@@ -49,6 +49,7 @@ DATABASE_PATH=data/opencommune.db STATIC_DIR=frontend/build server/target/releas
 | --- | --- |
 | `GET /api/communes` | map and commune list, MCP `list_communes` |
 | `GET /api/communes/{bfs_id}` | commune page |
+| `GET /api/communes/{bfs_id}/finances` | the commune page's finances |
 | `GET /api/documents` | document lists and search, MCP `search_documents` |
 | `GET /api/documents/{sha256}` | one document, MCP `get_document` |
 | `GET /api/pages` | full-text search, MCP `search_text` |
@@ -74,8 +75,9 @@ without a row. Communes only in the register are not listed.
 
 ### `GET /api/communes/{bfs_id}`
 
-`bfs_id, name, canton, language, website, vendor, lat, lon, documents, register, access,
-holdings`.
+`bfs_id, name, canton, language, website, vendor, lat, lon, documents, finance_figures, register,
+access, holdings`. `finance_figures` is the commune's number of rows in `finance_values`, 0 when the
+finance extraction has none.
 `register` is the commune's entry as in `/api/register`, or null. `access` is
 `[{status, checked_at, robots_url, restricted_at, source_url, stale}]`, one entry per website,
 newest check first; `source_url` is the website, never a document; an entry is `stale` when its
@@ -317,8 +319,8 @@ nothing else, as rows by day:
 4. `bots`: `day, name, requests`: requests from recognised automated clients, by crawler name
    (`other` when unknown, `none` without a user agent).
 5. `communes`: `day, bfs_id, requests`: requests of the front end for a commune
-   (`/api/communes/{bfs_id}`), from browsers only: each time a commune page opens or its filters
-   change.
+   (`/api/communes/{bfs_id}`), from browsers only: each time a commune page opens (its tabs and
+   the filters of its document list load without it).
 6. `ask`, when the chatbot is configured: `day, outcome, questions, usd`: questions per outcome
    (`answered`, `too_broad`, `used_up`, `budget`, `busy`, `timeout`, `cancelled`, `empty`,
    `no_credit`, `failed`, `cached` for those answered again from what was kept, and `refused:<reason>` for those
@@ -438,11 +440,27 @@ visitor receives the same HTML.
 8. `/llms.txt`: a Markdown guide for AI agents (llmstxt.org) with the current totals, the MCP
    address and the API.
 
+### `GET /api/communes/{bfs_id}/finances`
+
+The financial figures of the commune's budgets and accounts, as the finance extraction read them
+(`extract/finance`, chosen by `opencommune build`, `src/opencommune/finance/build.py`): `bfs_id,
+years, values`. `years` is `[{year, kind, status, std}]`, each year and kind (`budget`,
+`accounts`) the extraction covered, oldest first: `status` is `figures` or the reason it found
+none (`no_summary`, `unreadable`, `other_entity`, `not_financial`), `std` the chart of accounts
+of the figures (`HRM2`, `HRM1`, `?`). `values` is `[{year, kind, key, value, printed, unit, sha256,
+page, std, own, run_id}]`, one per year, kind and key (`extract/finance/keys-deep.md`): `value` in
+francs with the economic sign (positive for a surplus, negative for a deficit), the tax rate as
+printed; `printed` the number as printed, times `unit` the value; `sha256` and `page` where it is
+printed; `own` false when the figure comes from a comparison column of a later document. No person
+has checked the figures. Both lists are empty for a commune without them; 404 when the commune is
+not in the `communes` table.
+
 ## Tables and indexes
 
 The server reads the tables of `src/opencommune/serving.sql`: `communes`, `runs`, `documents`,
 `documents_fts`, `document_communes`, `sections`, `register`, `register_publications`,
-`access_observations`, `releases` and `downloads` (and `build`, which it does not read).
+`access_observations`, `releases`, `downloads`, `finance_values` and `finance_years` (and `build`,
+which it does not read).
 `opencommune build` writes them from scratch; the integration tests create
 their database from the same file. The build leaves the database out of WAL mode, so the read-only
 server needs no `-shm` file. The server does not start without these tables.
@@ -465,6 +483,7 @@ attached file inherits that. The integration tests create the index from the sch
 | `q` on titles, 3 characters or more | `documents_fts` (FTS5 trigram) |
 | a page's sections and communes, `/original` | the primary keys of `sections` and `document_communes` |
 | access observations of a commune | `access_observations_commune` |
+| a commune's financial figures and years | the primary keys of `finance_values` and `finance_years` |
 | full text: the matching pages | `fulltext.page_fts` (FTS5), then `fulltext.pages` by id |
 | full text: `section` and `family` filters | `sections_type`, `sections_family`, then the primary key of `sections` |
 | full text: `commune` and `canton` filters, `cantons` and `communes` facets | `document_communes_commune`, the primary keys of `document_communes` and `communes` |

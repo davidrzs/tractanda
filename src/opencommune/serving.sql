@@ -1,7 +1,7 @@
 -- The serving database: one SQLite file that `opencommune build` writes from scratch and the Rust
--- server only reads. Model answers enter only as enumerated fields, page numbers, dates, and the
--- title and body as printed, in which the classifier wrote private names as [name] (every prompt
--- record the build reads asks for this). The server's integration tests create their database from
+-- server only reads. Model answers enter only as enumerated fields, page numbers, dates, numbers
+-- as printed (the financial figures), and the title and body as printed, in which the classifier
+-- wrote private names as [name] (every prompt record the build reads asks for this). The server's integration tests create their database from
 -- this file.
 
 -- Communes the archive covers: the configured ones and those reached through archive collectors.
@@ -23,7 +23,7 @@ CREATE TABLE IF NOT EXISTS communes (
 -- sentences what those settings do to the data.
 CREATE TABLE IF NOT EXISTS runs (
     id TEXT PRIMARY KEY,            -- the prompt version, for example classify-65e415a748e2
-    stage TEXT NOT NULL,            -- classification
+    stage TEXT NOT NULL,            -- classification | finance
     model TEXT,
     settings TEXT NOT NULL,         -- JSON
     note TEXT NOT NULL,
@@ -166,6 +166,38 @@ CREATE TABLE IF NOT EXISTS releases (
 CREATE TABLE IF NOT EXISTS downloads (
     day TEXT PRIMARY KEY,           -- ISO date, UTC
     files INTEGER NOT NULL
+) WITHOUT ROWID;
+
+-- Financial figures of the budgets and accounts, as the finance extraction read them
+-- (extract/finance, imported with `opencommune finance import`): one per commune, year, kind and
+-- key, chosen from the tasks the checker passed (opencommune/finance/build.py says how). Each is
+-- copied as printed with its document and page; the value carries the economic sign, + for a
+-- surplus and - for a deficit, whatever the table prints.
+CREATE TABLE IF NOT EXISTS finance_values (
+    bfs_id INTEGER NOT NULL REFERENCES communes (bfs_id),
+    year INTEGER NOT NULL,
+    kind TEXT NOT NULL,             -- budget | accounts
+    key TEXT NOT NULL,              -- result, expense, n30, f0_exp, assets_financial, ... (extract/finance/keys-deep.md)
+    hundredths INTEGER NOT NULL,    -- the value times 100: centimes, or the tax rate times 100
+    printed TEXT NOT NULL,          -- the number as printed
+    unit INTEGER NOT NULL,          -- 1, 1000 or 1000000: the printed number times unit is the value
+    sha256 TEXT NOT NULL REFERENCES documents (sha256),
+    page INTEGER NOT NULL,
+    std TEXT,                       -- HRM2 | HRM1 | ?: the chart of accounts of the table
+    own INTEGER NOT NULL,           -- 0 when from a comparison column of a later document
+    run_id TEXT NOT NULL REFERENCES runs (id),
+    PRIMARY KEY (bfs_id, year, kind, key)
+) WITHOUT ROWID;
+
+-- What the finance extraction found for each commune, year and kind: figures, or the reason the
+-- agent gave for none.
+CREATE TABLE IF NOT EXISTS finance_years (
+    bfs_id INTEGER NOT NULL REFERENCES communes (bfs_id),
+    year INTEGER NOT NULL,
+    kind TEXT NOT NULL,             -- budget | accounts
+    status TEXT NOT NULL,           -- figures | no_summary | unreadable | other_entity | not_financial
+    std TEXT,                       -- of the figures, the most frequent: HRM2 | HRM1 | ?
+    PRIMARY KEY (bfs_id, year, kind)
 ) WITHOUT ROWID;
 
 -- How this file was built: built_at (ISO timestamp, UTC) and git_commit (as in releases; empty

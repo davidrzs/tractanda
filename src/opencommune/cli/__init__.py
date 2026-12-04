@@ -1,8 +1,8 @@
 """The `opencommune` command. Each stage is idempotent and skips work whose output already exists.
 
 One module per part: `crawl` (discovery and download), `configuration` (the commune list and the
-registers), `database` (the main and the serving database, the full-text index), `classify` and
-`text` and `privacy`. Logging is configured here, once, for every command.
+registers), `database` (the main and the serving database, the full-text index), `classify`,
+`text`, `privacy` and `finance`. Logging is configured here, once, for every command.
 """
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ import logging
 
 import typer
 
-from . import classify, configuration, crawl, database, privacy, text
+from . import classify, configuration, crawl, database, finance, privacy, text
 
 app = typer.Typer(
     no_args_is_help=True, add_completion=False, help="Tractanda crawler and database build."
@@ -33,3 +33,4 @@ app.add_typer(configuration.app)
 app.add_typer(classify.app, name="classify")
 app.add_typer(text.app, name="text")
 app.add_typer(privacy.app, name="privacy")
+app.add_typer(finance.app, name="finance")

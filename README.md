@@ -20,8 +20,9 @@ publishes and whether the crawler can collect it, and why not when it cannot.
    per second per host and per hosting network, and never uses proxies or a browser User-Agent.
 2. **Processing** (Python): classification, text extraction and structured extraction with a
    language model, anonymisation, and loading into SQLite with full-text search. Classification
-   is here (`src/opencommune/classify/`, `opencommune classify`); the other stages are being moved
-   in. The package also builds the document catalogue (`opencommune catalog`) and the tables the
+   is here (`src/opencommune/classify/`, `opencommune classify`), and so is the import of the
+   financial figures (`src/opencommune/finance/`, `opencommune finance import`); the other stages
+   are being moved in. The package also builds the document catalogue (`opencommune catalog`) and the tables the
    server reads besides it (`opencommune build`).
 3. **Server** (Rust, `server/`): the JSON API, MCP over streamable HTTP at `/mcp`, and the static
    website. It reads the SQLite database only. Details in `server/API.md`.
@@ -116,6 +117,20 @@ API with `store: false`.
 
 Answers live in `process.db` in `DATA_DIR`. They can name people and are never published as they
 are.
+
+## Financial figures
+
+An agent reads each commune's budgets and accounts and copies their figures as printed, each with
+its document and page; a deterministic checker refuses figures it cannot find on their page, signs
+that contradict the table's declared convention and other errors (`extract/finance/README.md`). It
+runs in Harbor, one task per commune or five-year window.
+
+1. `opencommune finance import <job>…` copies the Harbor jobs into `process.db`, keyed by job,
+   task and prompt version (`src/opencommune/finance/store.py`).
+2. `opencommune build` takes one figure per commune, year, kind and key from the tasks the checker
+   passed, into `finance_values` and `finance_years` (`src/opencommune/finance/build.py`). The
+   server answers `/api/communes/{bfs_id}/finances`, and the commune page shows them in its tab
+   Finanzen, marked as read by machine and not checked by hand.
 
 ## Adding a commune
 

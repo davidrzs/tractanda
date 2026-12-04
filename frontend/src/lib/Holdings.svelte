@@ -10,19 +10,21 @@
   // up to the year's total. A server without those counts sends only the documents per family,
   // which overlap: the chart then shows the yearly totals of the list's year facet (`years`) as
   // one series. A column filters the list by its year, a segment by year and family; the page then
-  // moves to the list's heading (`list`, its id).
+  // moves to the list's heading (`list`, its id), on this page or on the page `to` names.
   let {
     holdings,
     years,
     filters,
     lang,
-    list
+    list,
+    to
   }: {
     holdings: Holding[];
     years: Facet[] | null;
     filters: Filters;
     lang: Lang;
     list: string;
+    to?: string;
   } = $props();
   let t = $derived(copy[lang]);
   let k = $derived(texts[lang]);
@@ -164,7 +166,7 @@
   // them, so the list holds as many documents as the segment says.
   const link = (year: number, family?: string | null) => {
     const key = mode === 'documents' && detailed ? 'first_family' : 'family';
-    return `${page.url.pathname}?year=${year}${family ? `&${key}=${family}` : ''}`;
+    return `${to ?? page.url.pathname}?year=${year}${family ? `&${key}=${family}` : ''}`;
   };
   function follow(event: MouseEvent, url: string) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)

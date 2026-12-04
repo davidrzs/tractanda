@@ -52,6 +52,8 @@ type Texts = {
   dataTitle: string;
   dataNote: string;
   dataLink: string;
+  /** The tabs under the commune's head. */
+  tabs: { label: string; overview: string; documents: string; finances: string };
 };
 
 export const commune: Record<Lang, Texts> = {
@@ -95,10 +97,10 @@ export const commune: Record<Lang, Texts> = {
       candidate: 'Quelle gefunden, noch nicht gesammelt',
       not_published: 'Veröffentlicht keine Protokolle',
       not_found: 'Keine Quelle gefunden',
-      blocked_robots: 'Durch robots.txt ausgeschlossen',
-      blocked_js: 'Nur mit JavaScript lesbar',
-      blocked_network: 'Website nicht erreichbar',
-      blocked_waf: 'Website verweigert den Zugriff',
+      blocked_robots: 'Protokolle durch robots.txt ausgeschlossen',
+      blocked_js: 'Protokolle nur mit JavaScript lesbar',
+      blocked_network: 'Protokolle nicht erreichbar',
+      blocked_waf: 'Zugriff auf die Protokolle verweigert',
       needs_feature: 'Noch nicht unterstützt',
       not_examined: 'Noch nicht geprüft'
     },
@@ -140,7 +142,13 @@ export const commune: Record<Lang, Texts> = {
     data: 'Daten',
     dataTitle: 'JSON-API',
     dataNote: 'Die Dokumente von {name} als Daten, mit Titel, Datum, Gremium und Teilen.',
-    dataLink: 'API-Beschreibung'
+    dataLink: 'API-Beschreibung',
+    tabs: {
+      label: 'Teile der Gemeindeseite',
+      overview: 'Überblick',
+      documents: 'Dokumente',
+      finances: 'Finanzen'
+    }
   },
   fr: {
     path: 'Fil d’Ariane',
@@ -182,10 +190,10 @@ export const commune: Record<Lang, Texts> = {
       candidate: 'Source trouvée, pas encore collectée',
       not_published: 'Ne publie pas de procès-verbaux',
       not_found: 'Aucune source trouvée',
-      blocked_robots: 'Exclu par robots.txt',
-      blocked_js: 'Lisible seulement avec JavaScript',
-      blocked_network: 'Site inaccessible',
-      blocked_waf: 'Le site refuse l’accès',
+      blocked_robots: 'Procès-verbaux exclus par robots.txt',
+      blocked_js: 'Procès-verbaux lisibles seulement avec JavaScript',
+      blocked_network: 'Procès-verbaux inaccessibles',
+      blocked_waf: 'Accès aux procès-verbaux refusé',
       needs_feature: 'Pas encore pris en charge',
       not_examined: 'Pas encore examiné'
     },
@@ -228,7 +236,13 @@ export const commune: Record<Lang, Texts> = {
     dataTitle: 'API JSON',
     dataNote:
       'Les documents de {name} en données structurées, avec titre, date, organe et parties.',
-    dataLink: 'Description de l’API'
+    dataLink: 'Description de l’API',
+    tabs: {
+      label: 'Parties de la page de la commune',
+      overview: 'Aperçu',
+      documents: 'Documents',
+      finances: 'Finances'
+    }
   },
   it: {
     path: 'Percorso',
@@ -270,10 +284,10 @@ export const commune: Record<Lang, Texts> = {
       candidate: 'Fonte trovata, non ancora raccolta',
       not_published: 'Non pubblica verbali',
       not_found: 'Nessuna fonte trovata',
-      blocked_robots: 'Escluso da robots.txt',
-      blocked_js: 'Leggibile solo con JavaScript',
-      blocked_network: 'Sito non raggiungibile',
-      blocked_waf: 'Il sito nega l’accesso',
+      blocked_robots: 'Verbali esclusi da robots.txt',
+      blocked_js: 'Verbali leggibili solo con JavaScript',
+      blocked_network: 'Verbali non raggiungibili',
+      blocked_waf: 'Accesso ai verbali negato',
       needs_feature: 'Non ancora supportato',
       not_examined: 'Non ancora esaminato'
     },
@@ -315,7 +329,13 @@ export const commune: Record<Lang, Texts> = {
     data: 'Dati',
     dataTitle: 'API JSON',
     dataNote: 'I documenti di {name} come dati, con titolo, data, organo e parti.',
-    dataLink: 'Descrizione dell’API'
+    dataLink: 'Descrizione dell’API',
+    tabs: {
+      label: 'Parti della pagina del comune',
+      overview: 'Panoramica',
+      documents: 'Documenti',
+      finances: 'Finanze'
+    }
   },
   en: {
     path: 'Breadcrumb',
@@ -357,10 +377,10 @@ export const commune: Record<Lang, Texts> = {
       candidate: 'Source found, not yet collected',
       not_published: 'Publishes no minutes',
       not_found: 'No source found',
-      blocked_robots: 'Excluded by robots.txt',
-      blocked_js: 'Readable only with JavaScript',
-      blocked_network: 'Website unreachable',
-      blocked_waf: 'Website refuses access',
+      blocked_robots: 'Minutes excluded by robots.txt',
+      blocked_js: 'Minutes readable only with JavaScript',
+      blocked_network: 'Minutes unreachable',
+      blocked_waf: 'Access to the minutes refused',
       needs_feature: 'Not yet supported',
       not_examined: 'Not yet checked'
     },
@@ -402,7 +422,13 @@ export const commune: Record<Lang, Texts> = {
     data: 'Data',
     dataTitle: 'JSON API',
     dataNote: 'The documents of {name} as data, with title, date, body and parts.',
-    dataLink: 'API description'
+    dataLink: 'API description',
+    tabs: {
+      label: 'Parts of the commune page',
+      overview: 'Overview',
+      documents: 'Documents',
+      finances: 'Finances'
+    }
   }
 };
 

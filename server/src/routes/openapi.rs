@@ -14,8 +14,8 @@ use crate::AppState;
 use crate::db::documents::Search;
 use crate::db::fulltext::{PageRange, TextSearch};
 use crate::models::{
-    Commune, CommuneDetail, DocumentDetail, DocumentPage, DocumentPages, RegisterEntry, Releases,
-    Run, TextPage,
+    Commune, CommuneDetail, DocumentDetail, DocumentPage, DocumentPages, Finances, RegisterEntry,
+    Releases, Run, TextPage,
 };
 
 /// `GET /api/openapi.json`.
@@ -50,7 +50,14 @@ pub fn build(public_url: &str) -> Value {
             "getCommune", "Communes",
             "One commune: its register entry, access problems of its website, and its documents per \
              year and section family.",
-            vec![bfs_id], ok::<CommuneDetail>(&mut out, "The commune."), &[404],
+            vec![bfs_id.clone()], ok::<CommuneDetail>(&mut out, "The commune."), &[404],
+        )},
+        "/api/communes/{bfs_id}/finances": {"get": operation(
+            "getCommuneFinances", "Communes",
+            "The financial figures of the commune's budgets and accounts, one per year, kind and \
+             key, copied as printed with their document and page by a language-model agent and \
+             checked by a program; no person has checked them. Empty for a commune without them.",
+            vec![bfs_id], ok::<Finances>(&mut out, "The figures."), &[404],
         )},
         "/api/register": {"get": operation(
             "listRegister", "Communes",

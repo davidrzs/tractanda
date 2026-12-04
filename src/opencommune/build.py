@@ -32,6 +32,7 @@ from .communes import load_communes
 from .config import settings
 from .crawl import access
 from .crawl.store import index_path
+from .finance import build as finance_build
 from .register import RegisterEntry, load_register, publication_note
 from .schemas import RawSidecar
 
@@ -73,6 +74,8 @@ TABLES = (
     "access_observations",
     "releases",
     "downloads",
+    "finance_values",
+    "finance_years",
 )
 
 
@@ -117,6 +120,7 @@ def run(serving_path: Path, database_path: Path, process_path: Path) -> dict[str
                 _documents(db, database_path, process_path, first_seen)
                 _register(db, register)
                 _history(db, first_seen)
+                finance_build.write(db, process_path)
                 # The title index reads `documents` (serving.sql), so it comes last.
                 db.execute("INSERT INTO documents_fts (documents_fts) VALUES ('rebuild')")
             counts = {t: db.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in TABLES}

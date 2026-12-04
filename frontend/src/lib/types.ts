@@ -56,6 +56,8 @@ export type CommuneDetail = {
   lat: number | null;
   lon: number | null;
   documents: number;
+  /** figures in /api/communes/{bfs_id}/finances; absent from servers before them */
+  finance_figures?: number;
   register: RegisterEntry | null;
   access: Access[];
   holdings: Holding[];
@@ -220,3 +222,26 @@ export type Releases = {
   releases: Release[];
   downloads: { day: string; files: number }[];
 };
+
+// a commune's financial figures (/api/communes/{bfs_id}/finances), as the finance extraction read
+// them: each year and kind it covered, and one figure per year, kind and key
+export type FinanceYear = {
+  year: number;
+  kind: 'accounts' | 'budget';
+  status: string; // figures, or why there are none: no_summary, unreadable, other_entity, not_financial
+  std: string | null; // HRM2, HRM1, ?
+};
+export type FinanceValue = {
+  year: number;
+  kind: 'accounts' | 'budget';
+  key: string; // result, expense, n30, f2_exp, assets_financial, ...
+  value: number; // francs, + surplus, - deficit; the tax rate as printed
+  printed: string;
+  unit: number;
+  sha256: string;
+  page: number;
+  std: string | null;
+  own: boolean; // false: from a comparison column of a later document
+  run_id: string;
+};
+export type Finances = { bfs_id: number; years: FinanceYear[]; values: FinanceValue[] };

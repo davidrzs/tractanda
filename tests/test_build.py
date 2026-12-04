@@ -134,6 +134,8 @@ def test_build_writes_the_serving_database_from_scratch(tmp_path, monkeypatch):
         "access_observations": 1,
         "releases": 1,
         "downloads": 2,
+        "finance_values": 0,
+        "finance_years": 0,
     }
     assert build.run(serving, main, process) == counts  # a rebuild replaces, never appends
     assert not (tmp_path / "serving.db.tmp").exists()
@@ -373,3 +375,128 @@ def test_a_file_takes_its_fields_from_the_newest_run_that_read_it(tmp_path, monk
         )
     }
     assert runs == {NEW: ("m2", 500, 2), CLS2: ("m", 150, 1)}
+
+
+def add_finance(
+    process,
+    rows,
+    problems=0,
+    task="1-2025_2029",
+    job="lu-test",
+    span=(2025, 2029),
+    finished="2026-12-03T13:00:00Z",
+    gaps=((2025, "accounts", "unreadable"),),
+):
+    """Finance figures in the processing database, as `opencommune finance import` writes them."""
+    from opencommune.finance import store as finance_store
+
+    with closing_db(finance_store.connect(process)) as db, db:
+        db.execute(
+            "INSERT OR REPLACE INTO finance_tasks VALUES "
+            "(?, ?, 1, ?, ?, 'finance-deep-0123456789ab', 'sonnet', 'tractanda-fin:12', "
+            "'abc', ?, ?, '2026-12-03T16:00:00+00:00')",
+            (job, task, *span, problems, finished),
+        )
+        for sha, year, kind, scope, key, version, own, h, unit, printed in rows:
+            db.execute(
+                "INSERT INTO finance_figures VALUES "
+                "(?, ?, 1, ?, ?, ?, ?, ?, ?, 3, ?, ?, ?, 'label', 'HRM2', ?, 'as_printed', 'line')",
+                (job, task, year, kind, scope, key, version, sha, h, unit, printed, own),
+            )
+        for year, kind, reason in gaps:
+            db.execute(
+                "INSERT INTO finance_gaps VALUES (?, ?, 1, ?, ?, ?, 'scan')",
+                (job, task, year, kind, reason),
+            )
+
+
+def closing_db(db):
+    from contextlib import closing
+
+    return closing(db)
+
+
+def test_build_chooses_one_finance_figure_per_key(tmp_path, monkeypatch):
+    main, process = corpus(tmp_path, monkeypatch)
+    add_finance(
+        process,
+        [
+            # the same result, exact in one document and in thousands in another
+            (SAMPLED, 2026, "budget", "total", "result", "", 1, -46590000, 1000, "-466"),
+            (BUDGET, 2026, "budget", "total", "result", "", 1, -46589920, 1, "-465'899.20"),
+            # the year's own document before a comparison column
+            (BUDGET, 2026, "budget", "total", "invest_net", "", 0, 30000000, 1, "300'000"),
+            (SAMPLED, 2026, "budget", "total", "invest_net", "", 1, 31000000, 1, "310'000"),
+            # versions: the adopted budget before the proposal
+            (SAMPLED, 2026, "budget", "total", "expense", "proposed", 1, 990000000, 1, "9'900'000"),
+            (BUDGET, 2026, "budget", "total", "expense", "adopted", 1, 995000000, 1, "9'950'000"),
+            # the general budget's result; an unknown scope is left out
+            (BUDGET, 2026, "budget", "general", "result", "", 1, -12000000, 1, "-120'000"),
+            (BUDGET, 2026, "budget", "unknown", "revenue", "", 1, 1, 1, "0.01"),
+        ],
+    )
+    serving = tmp_path / "serving.db"
+    counts = build.run(serving, main, process)
+    assert counts["finance_values"] == 4
+    with sqlite3.connect(serving) as db:
+        values = {
+            key: (h, printed)
+            for key, h, printed in db.execute("SELECT key, hundredths, printed FROM finance_values")
+        }
+        assert values == {
+            "result": (-46589920, "-465'899.20"),
+            "invest_net": (31000000, "310'000"),
+            "expense": (995000000, "9'950'000"),
+            "result_general": (-12000000, "-120'000"),
+        }
+        assert db.execute(
+            "SELECT year, kind, status FROM finance_years ORDER BY kind"
+        ).fetchall() == [
+            (2025, "accounts", "unreadable"),
+            (2026, "budget", "figures"),
+        ]
+        assert db.execute(
+            "SELECT id, stage, documents FROM runs WHERE stage = 'finance'"
+        ).fetchall() == [("finance-deep-0123456789ab", "finance", 2)]
+
+
+def test_build_takes_each_year_from_the_newest_task_covering_it(tmp_path, monkeypatch):
+    main, process = corpus(tmp_path, monkeypatch)
+
+    def result(year, kind, francs):
+        return (SAMPLED, year, kind, "total", "result", "", 1, francs * 100, 1, str(francs))
+
+    first = {"job": "lu-a", "finished": "2026-12-01T10:00:00Z", "gaps": ()}
+    add_finance(
+        process, [result(2023, "accounts", 100)], task="1-2020_2024", span=(2020, 2024), **first
+    )
+    add_finance(
+        process,
+        [result(2025, "accounts", 200), result(2026, "budget", 300)],
+        task="1-2025_2029",
+        **first,
+    )
+    # one window run again replaces that window only, all of it
+    add_finance(
+        process,
+        [result(2025, "accounts", 210)],
+        job="lu-b",
+        finished="2026-12-03T10:00:00Z",
+        gaps=(),
+    )
+    # a newer task with problems left: its years stay empty, the older task does not stand in
+    add_finance(
+        process,
+        [result(2023, "accounts", 999)],
+        problems=1,
+        task="1-2020_2024",
+        span=(2020, 2024),
+        job="lu-c",
+        finished="2026-12-04T10:00:00Z",
+        gaps=(),
+    )
+    build.run(tmp_path / "serving.db", main, process)
+    with sqlite3.connect(tmp_path / "serving.db") as db:
+        assert db.execute("SELECT year, kind, hundredths FROM finance_values").fetchall() == [
+            (2025, "accounts", 21000)
+        ]

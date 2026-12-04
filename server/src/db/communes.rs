@@ -5,7 +5,8 @@ use std::collections::HashMap;
 use sqlx::{QueryBuilder, Sqlite, SqlitePool};
 
 use crate::models::{
-    BriefCommune, CantonCount, Commune, CommuneDetail, Publication, RegisterEntry, RegisterRow,
+    BriefCommune, CantonCount, Commune, CommuneDetail, Finances, Publication, RegisterEntry,
+    RegisterRow,
 };
 
 /// Every commune of the archive, by canton and name, with its number of documents and its
@@ -109,7 +110,8 @@ fn fold(text: &str, umlauts: bool) -> String {
 pub async fn detail(pool: &SqlitePool, bfs_id: i64) -> sqlx::Result<Option<CommuneDetail>> {
     let commune: Option<CommuneDetail> = sqlx::query_as(
         "SELECT c.bfs_id, c.name, c.canton, c.language, c.website, c.vendor, c.lat, c.lon, \
-         (SELECT count(*) FROM document_communes dc WHERE dc.bfs_id = c.bfs_id) AS documents \
+         (SELECT count(*) FROM document_communes dc WHERE dc.bfs_id = c.bfs_id) AS documents, \
+         (SELECT count(*) FROM finance_values f WHERE f.bfs_id = c.bfs_id) AS finance_figures \
          FROM communes c WHERE c.bfs_id = ?",
     )
     .bind(bfs_id)
@@ -182,6 +184,35 @@ async fn entries(pool: &SqlitePool, bfs_id: Option<i64>) -> sqlx::Result<Vec<Reg
             RegisterEntry::new(r, publications)
         })
         .collect())
+}
+
+/// `GET /api/communes/{bfs_id}/finances`: None when the archive does not have the commune.
+pub async fn finances(pool: &SqlitePool, bfs_id: i64) -> sqlx::Result<Option<Finances>> {
+    let known: Option<(i64,)> = sqlx::query_as("SELECT bfs_id FROM communes WHERE bfs_id = ?")
+        .bind(bfs_id)
+        .fetch_optional(pool)
+        .await?;
+    if known.is_none() {
+        return Ok(None);
+    }
+    let years = sqlx::query_as(
+        "SELECT year, kind, status, std FROM finance_years WHERE bfs_id = ? ORDER BY year, kind",
+    )
+    .bind(bfs_id)
+    .fetch_all(pool)
+    .await?;
+    let values = sqlx::query_as(
+        "SELECT year, kind, key, hundredths / 100.0 AS value, printed, unit, sha256, page, std, \
+         own, run_id FROM finance_values WHERE bfs_id = ? ORDER BY year, kind, key",
+    )
+    .bind(bfs_id)
+    .fetch_all(pool)
+    .await?;
+    Ok(Some(Finances {
+        bfs_id,
+        years,
+        values,
+    }))
 }
 
 #[cfg(test)]

@@ -37,6 +37,9 @@ pub struct CommuneDetail {
     pub lat: Option<f64>,
     pub lon: Option<f64>,
     pub documents: i64,
+    /// Financial figures of the commune's budgets and accounts (`/api/communes/{bfs_id}/finances`);
+    /// 0 when the finance extraction has none.
+    pub finance_figures: i64,
     #[sqlx(skip)]
     pub register: Option<RegisterEntry>,
     #[sqlx(skip)]
@@ -61,6 +64,59 @@ pub struct Holding {
     pub pages: i64,
     /// Documents whose first section is of the family.
     pub first_part_documents: i64,
+}
+
+/// `GET /api/communes/{bfs_id}/finances`: the financial figures of a commune's budgets and accounts,
+/// as the finance extraction read them, one per year, kind and key. No person has checked them.
+#[derive(Serialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct Finances {
+    pub bfs_id: i64,
+    /// Each year and kind the extraction covered: figures, or the reason it found none.
+    pub years: Vec<FinanceYear>,
+    /// The figures, by year, kind and key.
+    pub values: Vec<FinanceValue>,
+}
+
+/// What the finance extraction found for one year and kind.
+#[derive(FromRow, Serialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct FinanceYear {
+    pub year: i64,
+    /// `budget` or `accounts`.
+    pub kind: String,
+    /// `figures`, or why there are none: `no_summary`, `unreadable`, `other_entity`,
+    /// `not_financial`.
+    pub status: String,
+    /// The chart of accounts of the figures: `HRM2`, `HRM1` or `?`.
+    pub std: Option<String>,
+}
+
+/// One financial figure, copied as printed with its document and page.
+#[derive(FromRow, Serialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct FinanceValue {
+    pub year: i64,
+    /// `budget` or `accounts`.
+    pub kind: String,
+    /// What the figure is: `result`, `expense`, `n30` (an account group), `f2_exp` (a function),
+    /// `assets_financial`, ... (`extract/finance/keys-deep.md`).
+    pub key: String,
+    /// In francs, with the economic sign: positive for a surplus, negative for a deficit. The tax
+    /// rate as printed (105 for 105 %, 1.65 for a factor).
+    pub value: f64,
+    /// The number as printed.
+    pub printed: String,
+    /// 1, 1000 or 1000000: the printed number times `unit` is the value.
+    pub unit: i64,
+    /// The document the figure is printed in.
+    pub sha256: String,
+    pub page: i64,
+    /// The chart of accounts of the table: `HRM2`, `HRM1` or `?`.
+    pub std: Option<String>,
+    /// False when the figure comes from a comparison column of a later document.
+    pub own: bool,
+    pub run_id: String,
 }
 
 /// A commune named by a document or a page.

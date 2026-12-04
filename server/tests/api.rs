@@ -92,6 +92,15 @@ INSERT INTO access_observations VALUES
 INSERT INTO releases VALUES
   ('2026.11.17', '2026-11-17', 4, 240, 2, 6, 0, 'classify-aaaa', NULL, 'baseline');
 INSERT INTO downloads VALUES ('2026-09-06', 2), ('2026-09-08', 3);
+-- Zürich's figures from its budget 2024; Yverdon has none
+INSERT INTO runs VALUES
+  ('finance-deep-aaaa', 'finance', 'model-f', '{"jobs": ["zh"]}', 'Read by an agent.', 1);
+INSERT INTO finance_values VALUES
+  (261, 2024, 'budget', 'result', -46589920, '-465''899.20', 1, 'cccc', 3, 'HRM2', 1,
+   'finance-deep-aaaa'),
+  (261, 2024, 'budget', 'tax_rate', 11900, '119', 1, 'cccc', 4, 'HRM2', 1, 'finance-deep-aaaa');
+INSERT INTO finance_years VALUES
+  (261, 2023, 'accounts', 'unreadable', NULL), (261, 2024, 'budget', 'figures', 'HRM2');
 "#;
 
 /// The build fills the title index once the documents are written.
@@ -332,6 +341,7 @@ async fn a_commune_has_its_register_entry_and_access_observations() {
             "lat",
             "lon",
             "documents",
+            "finance_figures",
             "register",
             "access",
             "holdings"
@@ -624,6 +634,13 @@ async fn runs_carry_their_settings_as_json() {
             "settings": {"dpi": 75, "max_pages": 150},
             "note": "Pages are seen at 75 dpi; of documents over 150 pages the model sees 150.",
             "documents": 5
+        }, {
+            "id": "finance-deep-aaaa",
+            "stage": "finance",
+            "model": "model-f",
+            "settings": {"jobs": ["zh"]},
+            "note": "Read by an agent.",
+            "documents": 1
         }])
     );
 }
@@ -2462,4 +2479,38 @@ async fn openapi_describes_the_full_text_endpoints() {
     );
     let responses = &spec["paths"]["/api/pages"]["get"]["responses"];
     assert!(responses["503"].is_object());
+}
+
+#[tokio::test]
+async fn a_commune_has_its_financial_figures() {
+    let f = fixture(false).await;
+    let (status, zh) = get(&f.router, "/api/communes/261").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(zh["finance_figures"], 2);
+    let (status, finances) = get(&f.router, "/api/communes/261/finances").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        finances,
+        json!({
+            "bfs_id": 261,
+            "years": [
+                {"year": 2023, "kind": "accounts", "status": "unreadable", "std": null},
+                {"year": 2024, "kind": "budget", "status": "figures", "std": "HRM2"}
+            ],
+            "values": [
+                {"year": 2024, "kind": "budget", "key": "result", "value": -465899.2,
+                 "printed": "-465'899.20", "unit": 1, "sha256": "cccc", "page": 3, "std": "HRM2",
+                 "own": true, "run_id": "finance-deep-aaaa"},
+                {"year": 2024, "kind": "budget", "key": "tax_rate", "value": 119.0,
+                 "printed": "119", "unit": 1, "sha256": "cccc", "page": 4, "std": "HRM2",
+                 "own": true, "run_id": "finance-deep-aaaa"}
+            ]
+        })
+    );
+    // a commune without figures has empty lists; an unknown one is not found
+    let (status, yverdon) = get(&f.router, "/api/communes/5938/finances").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(yverdon, json!({"bfs_id": 5938, "years": [], "values": []}));
+    let (status, _) = get(&f.router, "/api/communes/9999/finances").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }

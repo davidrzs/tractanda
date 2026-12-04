@@ -27,6 +27,9 @@ test('map, commune navigation, document list, original sources and language cont
   await page.getByLabel('Gemeinde finden').fill('Wetzikon');
   await page.locator('.suggestions a').first().click();
   await expect(page.getByRole('heading', { name: 'Wetzikon', level: 1 })).toBeVisible();
+  // the commune page opens on its overview; the documents have their own tab
+  await page.getByRole('link', { name: 'Dokumente', exact: true }).click();
+  await expect(page).toHaveURL(/\/de\/gemeinden\/121\/dokumente$/);
   await expect(page.locator('.document-row .text-link').first()).toHaveAttribute(
     'href',
     /^\/original\/[0-9a-f]{64}\?commune=121$/
@@ -35,10 +38,10 @@ test('map, commune navigation, document list, original sources and language cont
   const section = page.getByLabel('Teil', { exact: true });
   const value = await section.locator('option:not([disabled])').nth(1).getAttribute('value');
   await section.selectOption(value!);
-  await expect(page).toHaveURL(new RegExp(`/de/gemeinden/121\\?section=${value}$`));
+  await expect(page).toHaveURL(new RegExp(`/de/gemeinden/121/dokumente\\?section=${value}$`));
   await expect(page.locator('.document-row').first()).toBeVisible();
   await page.getByRole('link', { name: 'FR', exact: true }).click();
-  await expect(page).toHaveURL(new RegExp(`/fr/gemeinden/121\\?section=${value}$`));
+  await expect(page).toHaveURL(new RegExp(`/fr/gemeinden/121/dokumente\\?section=${value}$`));
   await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
   await expect(page.getByPlaceholder('Rechercher dans les titres …')).toBeVisible();
   await expect(page.getByLabel('Partie', { exact: true })).toHaveValue(value!);

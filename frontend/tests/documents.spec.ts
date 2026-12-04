@@ -7,7 +7,7 @@ const sha = (n: number) => n.toString(16).padStart(64, '0');
 test('commune page lists files with their contents, strips and data request', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/de/gemeinden/121');
+  await page.goto('/de/gemeinden/121/dokumente');
   await expect(page.locator('h1')).toHaveText('Wetzikon');
   await expect(page.locator('.list-note')).toContainText('nicht von Personen geprüft');
   await expect(page.locator('.result-count')).toHaveText(/^25\s+Ergebnisse/);
@@ -59,7 +59,10 @@ test('commune page lists files with their contents, strips and data request', as
   await expect(accounts.locator('h2')).toHaveText('Jahresrechnung 2024');
   await expect(accounts.locator('.language')).toHaveText(['DE', 'FR']);
   await expect(accounts.locator('.strip .segment.unseen')).toHaveCount(1);
-  await expect(accounts.locator('.unseen-mark')).toHaveAttribute('title', /höchstens 150 Seiten/);
+  await expect(accounts.locator('.unseen-mark')).toHaveAttribute(
+    'title',
+    /nicht alle Seiten gesehen/
+  );
   await expect(accounts.locator('.unseen-note')).toContainText('teilweise nicht vom Klassifikator');
   await expect(accounts.locator('.communes')).toHaveText(/Gemeinden: Hinwil\s+ZH, Wetzikon\s+ZH/);
 
@@ -88,14 +91,14 @@ test('commune page lists files with their contents, strips and data request', as
   await expect(rows.last().locator('.document-date')).toHaveText('Ohne Datumsangabe');
   await expect(rows.last().locator('h2')).toHaveText('Dokument');
   await page.getByRole('link', { name: '← Zurück' }).click();
-  await expect(page).toHaveURL(/\/de\/gemeinden\/121$/);
+  await expect(page).toHaveURL(/\/de\/gemeinden\/121\/dokumente$/);
   expect(errors).toEqual([]);
 });
 
 test('selectors, content view and holdings chart', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/de/gemeinden/121');
+  await page.goto('/de/gemeinden/121/dokumente');
   const rows = page.locator('.document-row');
   await expect(page.getByLabel('Dokumentart', { exact: true })).toHaveCount(0);
   await expect(page.locator('.document-filters select')).toHaveCount(3);
@@ -107,7 +110,7 @@ test('selectors, content view and holdings chart', async ({ page }) => {
     'ohne Angabe (1)'
   );
   await section.selectOption('budget');
-  await expect(page).toHaveURL(/\/de\/gemeinden\/121\?section=budget$/);
+  await expect(page).toHaveURL(/\/de\/gemeinden\/121\/dokumente\?section=budget$/);
   await expect(page.locator('.result-count')).toHaveText(/^9\s+Ergebnisse/);
   await expect(rows.first().locator('.match')).toHaveText(
     /Budget · S\. 13–40 · bei S\. 13 öffnen ↗/
@@ -128,7 +131,7 @@ test('selectors, content view and holdings chart', async ({ page }) => {
   await expect(rows).toHaveCount(4);
   await expect(section.locator('option', { hasText: 'Protokoll' })).toHaveText('Protokoll (8)');
   await page.getByRole('link', { name: 'Filter zurücksetzen' }).first().click();
-  await expect(page).toHaveURL(/\/de\/gemeinden\/121$/);
+  await expect(page).toHaveURL(/\/de\/gemeinden\/121\/dokumente$/);
 
   // the text field matches printed titles
   await page.getByLabel('Dokumenttitel durchsuchen …').fill('reglement');
@@ -140,7 +143,7 @@ test('selectors, content view and holdings chart', async ({ page }) => {
   await page.goto('/de/gemeinden/121');
   await expect(page.locator('.holdings')).toContainText('Seiten pro Jahr');
   await page.locator('.holdings [aria-label^="2024:"] [data-family="money"]').first().click();
-  await expect(page).toHaveURL(/\/de\/gemeinden\/121\?year=2024&family=money$/);
+  await expect(page).toHaveURL(/\/de\/gemeinden\/121\/dokumente\?year=2024&family=money$/);
   await expect(rows).toHaveCount(2);
   await expect(page.locator('.active-family')).toContainText('Familie: Finanzen');
   await expect(rows.locator('.match')).toHaveText([
@@ -160,7 +163,7 @@ test('selectors, content view and holdings chart', async ({ page }) => {
   const year = page.locator('.holdings [aria-label^="2024:"]');
   const counted = Number((await year.getAttribute('aria-label'))?.match(/Finanzen (\d+)/)?.[1]);
   await year.locator('[data-family="money"]').first().click();
-  await expect(page).toHaveURL(/\/de\/gemeinden\/121\?year=2024&first_family=money$/);
+  await expect(page).toHaveURL(/\/de\/gemeinden\/121\/dokumente\?year=2024&first_family=money$/);
   await expect(page.locator('.active-family')).toContainText('Erster Teil: Finanzen');
   await expect(rows).toHaveCount(counted);
 
@@ -168,16 +171,18 @@ test('selectors, content view and holdings chart', async ({ page }) => {
   await page.goto('/de/gemeinden/121?section=budget&year=2025');
   await expect(rows).toHaveCount(1);
   await page.getByRole('link', { name: 'FR', exact: true }).click();
-  await expect(page).toHaveURL(/\/fr\/gemeinden\/121\?section=budget&year=2025$/);
+  await expect(page).toHaveURL(/\/fr\/gemeinden\/121\/dokumente\?section=budget&year=2025$/);
   await expect(rows.first().locator('.contains')).toHaveText(
     'Contient : Convocation et ordre du jour, 2 × Préavis, Procès-verbal, Budget'
   );
   await expect(rows.first().locator('.match')).toContainText('ouvrir à la p. 13');
   await expect(page.getByLabel('Partie', { exact: true })).toHaveValue('budget');
   await page.getByRole('link', { name: 'IT', exact: true }).click();
-  // the chart's legend in Italian
-  await expect(page.locator('.holdings')).toContainText('Sedute e votazioni');
   await expect(page.locator('.as-data span')).toHaveText('Questo elenco come dati:');
+  // the chart's legend in Italian, on the overview tab
+  await page.getByRole('link', { name: 'Panoramica', exact: true }).click();
+  await expect(page).toHaveURL(/\/it\/gemeinden\/121$/);
+  await expect(page.locator('.holdings')).toContainText('Sedute e votazioni');
   await page.screenshot({ path: 'test-results/documents-commune-desktop.png', fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(

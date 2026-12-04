@@ -94,8 +94,9 @@ def queue(
 ) -> None:
     """Choose the pages for OCR and write them as a queue of chunks for `text ocr`.
 
-    The pages are those in scope (opencommune.scope) whose text in text.db has fewer than
-    scope.MIN_CHARS non-space characters, or that have none, and that no OCR run has answered."""
+    The pages are those in scope (opencommune.scope) without usable text in text.db (none, fewer
+    than scope.MIN_CHARS non-space characters, or a garbled text layer) that no OCR run has
+    answered."""
     from .. import scope
     from ..text import ocr as text_ocr
     from ..text.queue import Queue
@@ -111,7 +112,8 @@ def queue(
         "created": now(),
         "rule": (
             f"pages in scope whose text has fewer than {scope.MIN_CHARS} non-space characters "
-            "or none, and that no OCR run has answered"
+            f"or none, or whose text layer of {scope.GARBLED_MIN_CHARS} or more is garbled "
+            "(scope.garbled), and that no OCR run has answered"
         ),
         "scope": list(scope.TYPES),
         "first": first_types,

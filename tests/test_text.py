@@ -146,12 +146,25 @@ def test_ocr_reads_the_pages_in_scope_without_usable_text(tmp_path):
         "pages_with_text": 4,
         "pages_read_before": 0,
         "pages_without_any_text": 1,
+        "pages_garbled_layer": 0,
         "pages_first": 1,
         "documents": 1,
     }
     blank = [*scope_data.PAGES, (a, 3, "ocr:q", "")]  # OCR found nothing on page 3
     pages, counts = ocr.choose(serving, scope_data.text_db(tmp_path / "again.db", blank), [])
     assert pages == [(a, 7)] and counts["pages_read_before"] == 1
+
+
+def test_ocr_reads_a_page_whose_text_layer_is_garbled(tmp_path):
+    a = scope_data.A
+    garbled = [
+        (sha, page, run, scope_data.GARBLED_LAYERS["shifted"] if (sha, page) == (a, 6) else text)
+        for sha, page, run, text in scope_data.PAGES
+    ]
+    serving = scope_data.serving_db(tmp_path / "serving.db")
+    pages, counts = ocr.choose(serving, scope_data.text_db(tmp_path / "text.db", garbled), [])
+    assert pages == [(a, 3), (a, 6), (a, 7)]
+    assert counts["pages_garbled_layer"] == 1 and counts["pages_with_text"] == 3
 
 
 def test_claims_are_exclusive_and_a_stale_claim_is_taken_over(tmp_path):

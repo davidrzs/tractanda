@@ -1,8 +1,8 @@
 """OCR: which pages are read (`choose`), and one worker that claims chunks of a queue, renders their
 pages and sends them to PaddleOCR-VL.
 
-`choose` takes the pages in scope (opencommune.scope) without usable text that no OCR run has
-answered yet.
+`choose` takes the pages in scope (opencommune.scope) without usable text (none, too little, or a
+garbled text layer) that no OCR run has answered yet.
 
 The pages are read by PaddleX's PaddleOCR-VL-1.6 pipeline, run as PaddleX's local service with the
 model behind a vLLM server: a layout model (PP-DocLayoutV3) finds the blocks of a page, PaddleOCR-VL
@@ -111,7 +111,9 @@ def choose(
     """The pages to read, in reading order: pages of a `first` section type, then the rest, each
     by document and page; and the counts of the pages in scope."""
     chosen: dict[tuple[str, int], bool] = {}
-    counts = dict.fromkeys(("in_scope", "with_text", "read_before", "without_any_text"), 0)
+    counts = dict.fromkeys(
+        ("in_scope", "with_text", "read_before", "without_any_text", "garbled_layer"), 0
+    )
     for page in scope.pages(serving_db, text_db):
         counts["in_scope"] += 1
         if page.usable:
@@ -121,6 +123,7 @@ def choose(
         else:
             chosen[(page.sha256, page.page)] = bool(set(page.types) & set(first))
             counts["without_any_text"] += page.raw is None
+            counts["garbled_layer"] += page.source == "layer" and scope.garbled(page.plain)
     pages = sorted(chosen, key=lambda key: (not chosen[key], key))
     return pages, {
         **{f"pages_{key}": value for key, value in counts.items()},

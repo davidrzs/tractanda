@@ -9,8 +9,4 @@
 </script>
 
 <svelte:head><title>{k.title}: {data.commune.name} — Tractanda</title></svelte:head>
-{#if data.finances.values.length || data.finances.years.length}
-  <FinanceTables finances={data.finances} {lang} bfs={data.commune.bfs_id} />
-{:else}
-  <p class="mt-8 text-muted-foreground">{k.missing}</p>
-{/if}
+<FinanceTables finances={data.finances} {lang} bfs={data.commune.bfs_id} />

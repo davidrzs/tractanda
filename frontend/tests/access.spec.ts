@@ -108,4 +108,17 @@ test('the status line follows what the crawler saw last', async ({ page }) => {
   await page.goto('/de/gemeinden/2');
   await expect(page.locator('.status-line')).toContainText('Sammeln vorübergehend gestört');
   await expect(page.locator('.status-line')).not.toContainText('Wird gesammelt');
+  // the register's blocked statuses concern the minutes, not the whole website
+  await page.goto('/de/gemeinden/4');
+  await expect(page.locator('.status-line')).toContainText(
+    'Protokolle durch robots.txt ausgeschlossen'
+  );
+});
+
+test('communes without financial figures hide the tab and redirect direct links', async ({
+  page
+}) => {
+  await page.goto('/fr/gemeinden/1/finanzen');
+  await expect(page).toHaveURL(/\/fr\/gemeinden\/1$/);
+  await expect(page.locator('a[href$="/finanzen"]')).toHaveCount(0);
 });

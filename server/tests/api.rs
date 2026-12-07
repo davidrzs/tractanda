@@ -1453,10 +1453,22 @@ async fn commune_pages_carry_their_facts_for_crawlers() {
     std::fs::write(f.static_dir.join("index.html"), deployed).unwrap();
     let (_, _, html) = page(&f.router, "/fr/gemeinden/261").await;
     assert!(html.contains("/_app/new.js"));
+    // its tabs are the same page, whose canonical address is the overview
+    for tab in ["dokumente", "finanzen"] {
+        let (status, _, html) = page(&f.router, &format!("/fr/gemeinden/261/{tab}")).await;
+        assert_eq!(status, StatusCode::OK, "{tab}");
+        assert!(
+            html.contains(
+                "<link rel=\"canonical\" href=\"https://example.test/fr/gemeinden/261\">"
+            )
+        );
+    }
     for unknown in [
         "/de/gemeinden/999",
         "/de/gemeinden/abc",
         "/de/gemeinden/4176", // only in the register
+        "/de/gemeinden/999/finanzen",
+        "/de/gemeinden/261/protokolle",
     ] {
         let (status, _, html) = page(&f.router, unknown).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{unknown}");

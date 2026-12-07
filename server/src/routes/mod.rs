@@ -56,6 +56,14 @@ pub fn router() -> Router<AppState> {
                 }),
             )
             .route(
+                &format!("{base}/gemeinden/{{id}}/{{tab}}"),
+                get(
+                    move |State(s): State<AppState>, Path((id, tab)): Path<(String, String)>| {
+                        pages::commune_tab(s, lang, id, tab)
+                    },
+                ),
+            )
+            .route(
                 &format!("{base}/kantone/{{code}}"),
                 get(move |State(s): State<AppState>, Path(code): Path<String>| {
                     pages::canton(s, lang, code)

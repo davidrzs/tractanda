@@ -257,6 +257,21 @@ pub async fn home(state: AppState, lang: Lang) -> Result<Response, ApiError> {
     Ok(html(&state, StatusCode::OK, &page).await)
 }
 
+/// A tab of a commune's page (its documents, its finances): the commune's page, whose canonical
+/// address is the overview.
+pub async fn commune_tab(
+    state: AppState,
+    lang: Lang,
+    id: String,
+    tab: String,
+) -> Result<Response, ApiError> {
+    if matches!(tab.as_str(), "dokumente" | "finanzen") {
+        commune(state, lang, id).await
+    } else {
+        Ok(missing(state, lang, format!("gemeinden/{id}/{tab}")).await)
+    }
+}
+
 pub async fn commune(state: AppState, lang: Lang, id: String) -> Result<Response, ApiError> {
     let path = format!("/gemeinden/{id}");
     let found = match id.parse::<i64>() {

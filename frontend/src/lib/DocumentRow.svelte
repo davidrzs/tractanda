@@ -1,7 +1,7 @@
 <script lang="ts">
   import PageHits from './PageHits.svelte';
   import ReportProblem from './ReportProblem.svelte';
-  import { findWords, marked, originalLink } from './documents';
+  import { findWords, marked, originalLink, type Origin } from './documents';
   import { copy, fmt, href, label, when, type Lang } from './i18n';
   import type { Document, PageHit, Section } from './types';
   // `commune`: the commune whose page lists the file; its link to the original is used, and the
@@ -9,7 +9,8 @@
   // filters; the sections they match get a line of their own. `hits` and `matching`: in a
   // full-text search, the file's best matching pages and how many of its pages match. `q`: the
   // words searched for, marked in the title; `fullText`: read as the full-text search reads them,
-  // else as the title search.
+  // else as the title search. `from` and `position`: where the list is and the file's place in a
+  // search, added to the links to the original for the daily counts.
   let {
     doc,
     lang,
@@ -19,7 +20,9 @@
     hits,
     matching = 0,
     q = '',
-    fullText = false
+    fullText = false,
+    from,
+    position
   }: {
     doc: Document;
     lang: Lang;
@@ -30,6 +33,8 @@
     matching?: number;
     q?: string;
     fullText?: boolean;
+    from?: Origin;
+    position?: number;
   } = $props();
   let t = $derived(copy[lang]);
   const pagesOf = (s: Section) => s.last_page - s.first_page + 1;
@@ -105,7 +110,7 @@
   // the original through this site, at the address of the listing commune, else of the file's
   // first commune: the same file (sha256) at each address
   let at = $derived(commune ?? doc.communes[0]?.bfs_id);
-  const open = (page?: number) => originalLink(doc.original_url, at, page);
+  const open = (page?: number) => originalLink(doc.original_url, at, page, from, position);
   let named = $derived(commune === undefined || doc.communes.length > 1);
   // the title with the searched words marked
   let titleRuns = $derived(marked(title, findWords(title, q, fullText)));
@@ -147,6 +152,8 @@
       languages={doc.languages}
       {lang}
       {at}
+      {from}
+      {position}
     />{/if}
   {#each matches as s}<p
       class="match family-{s.family} mt-2 w-fit max-w-full rounded-md bg-zinc-50 px-3 py-1.5 text-sm"
@@ -210,7 +217,7 @@
         target="_blank"
         rel="nofollow noreferrer">{t.original} ↗</a
       >{/if}
-    <ReportProblem {lang} entry={doc.sha256} source={open()} />
+    <ReportProblem {lang} entry={doc.sha256} source={originalLink(doc.original_url, at)} />
     {#if doc.run_id}<a
         class="run-link text-muted-foreground hover:text-foreground"
         href={`${href('/ueber-uns', lang)}#run-${encodeURIComponent(doc.run_id)}`}>{t.runLink}</a

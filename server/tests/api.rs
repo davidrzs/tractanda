@@ -945,6 +945,86 @@ async fn usage_counts_the_communes_whose_pages_browsers_open() {
 }
 
 #[tokio::test]
+async fn usage_counts_what_people_do_as_fixed_events() {
+    let f = fixture(true).await;
+    let firefox = "Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0";
+    let google = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
+    let peer: SocketAddr = "127.0.0.1:40000".parse().unwrap();
+    let search_page = "https://example.test/de/suche?q=Protokoll";
+    for (uri, agent, referer) in [
+        ("/api/documents?q=Protokoll", firefox, Some(search_page)),
+        ("/api/documents?q=nichtsdergleichen", firefox, None),
+        (
+            "/original/aaaa?commune=261&page=3&from=search&pos=2",
+            firefox,
+            None,
+        ),
+        ("/original/aaaa?from=finances", firefox, None),
+        ("/original/aaaa", firefox, None),
+        (
+            "/de/gemeinden/261",
+            firefox,
+            Some("https://news.example.ch/artikel?name=Muster"),
+        ),
+        (
+            "/api/communes/261/finances?view=tab",
+            firefox,
+            Some("https://example.test/de/gemeinden/261"),
+        ),
+        // a crawler and an unknown document are not counted
+        ("/original/aaaa?from=list", google, None),
+        ("/original/ffff?from=search&pos=1", firefox, None),
+    ] {
+        let mut request = Request::get(uri)
+            .header(header::USER_AGENT, agent)
+            .header("x-forwarded-for", "203.0.113.7");
+        if let Some(referer) = referer {
+            request = request.header("referer", referer);
+        }
+        let mut request = request.body(Body::empty()).unwrap();
+        request.extensions_mut().insert(ConnectInfo(peer));
+        send(&f.router, request).await;
+    }
+    usage_rows(&f.usage_path, 9).await;
+    let events = usage_counts(
+        &f.usage_path,
+        "SELECT event || ': ' || detail, requests FROM events ORDER BY 1",
+        7,
+    )
+    .await;
+    assert_eq!(
+        events,
+        [
+            ("entry: news.example.ch /gemeinden/{id}".to_string(), 1),
+            ("finances: tab".to_string(), 1),
+            ("original: finances".to_string(), 1),
+            ("original: none".to_string(), 1),
+            ("original: search 2-3".to_string(), 1),
+            ("search: titles empty direct".to_string(), 1),
+            ("search: titles hits site".to_string(), 1),
+        ]
+    );
+    let request = Request::get("/api/usage?days=1")
+        .header(header::AUTHORIZATION, format!("Bearer {USAGE_TOKEN}"))
+        .body(Body::empty())
+        .unwrap();
+    let (_, _, body) = send(&f.router, request).await;
+    let report: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(report["events"].as_array().unwrap().len(), 7);
+    let dump = format!("{events:?}");
+    for secret in [
+        "Protokoll",
+        "nichtsdergleichen",
+        "aaaa",
+        "261/",
+        "artikel",
+        "Muster",
+    ] {
+        assert!(!dump.contains(secret), "{secret} stored");
+    }
+}
+
+#[tokio::test]
 async fn the_usage_report_needs_its_token_and_is_not_counted() {
     let off = fixture(false).await;
     let (status, _) = get(&off.router, "/api/usage").await;
@@ -971,7 +1051,14 @@ async fn the_usage_report_needs_its_token_and_is_not_counted() {
     let report: Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(
         keys(&report),
-        ["totals", "visitors", "referrers", "bots", "communes"]
+        [
+            "totals",
+            "visitors",
+            "referrers",
+            "bots",
+            "communes",
+            "events"
+        ]
     );
     let totals = report["totals"].as_array().unwrap();
     assert_eq!(totals.len(), 1);

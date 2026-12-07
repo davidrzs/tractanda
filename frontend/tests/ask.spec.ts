@@ -87,7 +87,7 @@ test('a search made on the site is answered by itself above the list', async ({ 
   await expect(card.locator('strong')).toHaveText('Port');
   await expect(card.getByRole('link', { name: 'Protokoll, S. 15' })).toHaveAttribute(
     'href',
-    '/original/aaaa?page=15'
+    '/original/aaaa?page=15&from=ask'
   );
   await expect(card.getByRole('link', { name: 'Protokoll, S. 15' })).toHaveAttribute(
     'target',

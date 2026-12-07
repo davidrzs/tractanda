@@ -1,7 +1,8 @@
 //! In-house usage statistics in a separate SQLite file: daily aggregates per channel, route
 //! template, bot flag and status, kept for good, with the names of recognised crawlers and the
-//! domains of the sites that link to a page, and which communes' pages browsers open. No raw
-//! paths, query strings, search terms, headers or IP addresses are stored. The daily visitor estimates keep an HMAC of address and browser
+//! domains of the sites that link to a page, which communes' pages browsers open, and what people
+//! do on the site as daily counts of fixed events (`event`). No raw paths, query strings, search
+//! terms, headers or IP addresses are stored. The daily visitor estimates keep an HMAC of address and browser
 //! under a key that is replaced every day; once the day is over its key and its HMACs are deleted
 //! and only their number stays. There are two estimates: clients that load a page, and browsers
 //! that also run the front end (it asks for `/api/communes` on every page load), which tells
@@ -50,6 +51,9 @@ CREATE TABLE IF NOT EXISTS bots (
 CREATE TABLE IF NOT EXISTS communes (
     day TEXT, bfs_id INTEGER, requests INTEGER NOT NULL, PRIMARY KEY (day, bfs_id)
 );
+CREATE TABLE IF NOT EXISTS events (
+    day TEXT, event TEXT, detail TEXT, requests INTEGER NOT NULL, PRIMARY KEY (day, event, detail)
+);
 ";
 
 const REFERRERS: &str = "SELECT day, host, requests FROM referrers WHERE day >= date('now', ?) \
@@ -58,6 +62,8 @@ const BOTS: &str = "SELECT day, name, requests FROM bots WHERE day >= date('now'
                     ORDER BY day, requests DESC, name";
 const COMMUNES: &str = "SELECT day, bfs_id, requests FROM communes WHERE day >= date('now', ?) \
                         ORDER BY day, requests DESC, bfs_id";
+const EVENTS: &str = "SELECT day, event, detail, requests FROM events WHERE day >= date('now', ?) \
+                      ORDER BY day, event, requests DESC, detail";
 
 /// The route whose requests count browsers that run the front end: its layout asks for it on
 /// every page load.
@@ -89,6 +95,8 @@ pub struct Hit {
     pub referrer: Option<String>,
     /// The commune whose page a browser opened (`COMMUNE_ROUTE`).
     pub commune: Option<i64>,
+    /// What a person did (`event`): the event and its detail, both from fixed values.
+    pub event: Option<(&'static str, String)>,
 }
 
 #[derive(Clone)]
@@ -168,6 +176,10 @@ impl Usage {
             .bind(&since)
             .fetch_all(&self.pool)
             .await?;
+        let events: Vec<(String, String, String, i64)> = sqlx::query_as(EVENTS)
+            .bind(&since)
+            .fetch_all(&self.pool)
+            .await?;
         Ok(json!({
             "totals": totals.into_iter().map(|r| json!({
                 "day": r.0, "channel": r.1, "route": r.2, "bot": r.3 != 0, "status": r.4,
@@ -184,6 +196,9 @@ impl Usage {
             })).collect::<Vec<_>>(),
             "communes": communes.into_iter().map(|r| json!({
                 "day": r.0, "bfs_id": r.1, "requests": r.2,
+            })).collect::<Vec<_>>(),
+            "events": events.into_iter().map(|r| json!({
+                "day": r.0, "event": r.1, "detail": r.2, "requests": r.3,
             })).collect::<Vec<_>>(),
         }))
     }
@@ -266,6 +281,16 @@ async fn write(pool: &SqlitePool, hit: Hit) -> sqlx::Result<()> {
              ON CONFLICT (day, bfs_id) DO UPDATE SET requests = requests + 1",
         )
         .bind(bfs_id)
+        .execute(&mut *tx)
+        .await?;
+    }
+    if let Some((event, detail)) = &hit.event {
+        sqlx::query(
+            "INSERT INTO events VALUES (date('now'), ?, ?, 1) \
+             ON CONFLICT (day, event, detail) DO UPDATE SET requests = requests + 1",
+        )
+        .bind(event)
+        .bind(detail)
         .execute(&mut *tx)
         .await?;
     }
@@ -444,6 +469,77 @@ fn classify(matched: Option<&str>, path: &str) -> Option<(&'static str, String)>
     }
 }
 
+/// Where on the site a link to an original was followed: the `from` the front end adds to it.
+const ORIGIN_AREAS: [&str; 4] = ["search", "list", "finances", "ask"];
+
+/// The value of `key` in a query string, as it stands; only compared with fixed values.
+fn param<'a>(query: &'a str, key: &str) -> Option<&'a str> {
+    query
+        .split('&')
+        .find_map(|pair| pair.strip_prefix(key)?.strip_prefix('='))
+}
+
+/// A result's position in a search, in the ranges the report shows.
+fn position_range(position: u32) -> Option<&'static str> {
+    match position {
+        0 => None,
+        1 => Some("1"),
+        2..=3 => Some("2-3"),
+        4..=10 => Some("4-10"),
+        _ => Some("11+"),
+    }
+}
+
+/// The event a person's successful request counts as, with a detail from fixed values only:
+/// `entry` (the linking domain and the page opened), `search` (title or full-text search, with or
+/// without results, from the site's pages or a direct client), `finances` (a commune's finance
+/// tab or the overview's preview) and `original` (where on the site the link was followed, and a
+/// search result's position).
+pub fn event(
+    channel: &str,
+    route: &str,
+    query: &str,
+    search_total: Option<i64>,
+    from_site: bool,
+    entry: Option<&str>,
+) -> Option<(&'static str, String)> {
+    match (channel, route) {
+        ("web", _) => entry.map(|host| ("entry", format!("{host} {route}"))),
+        ("api", "/api/documents" | "/api/pages") => search_total.map(|total| {
+            let kind = if route == "/api/pages" {
+                "text"
+            } else {
+                "titles"
+            };
+            let found = if total == 0 { "empty" } else { "hits" };
+            let source = if from_site { "site" } else { "direct" };
+            ("search", format!("{kind} {found} {source}"))
+        }),
+        ("api", "/api/communes/{bfs_id}/finances") => {
+            let view = if param(query, "view") == Some("tab") {
+                "tab"
+            } else {
+                "overview"
+            };
+            Some(("finances", view.to_string()))
+        }
+        ("original", _) => {
+            let from = param(query, "from")
+                .and_then(|f| ORIGIN_AREAS.iter().find(|a| **a == f))
+                .copied()
+                .unwrap_or("none");
+            let position = (from == "search")
+                .then(|| param(query, "pos")?.parse().ok().and_then(position_range))
+                .flatten();
+            Some((
+                "original",
+                position.map_or(from.to_string(), |p| format!("{from} {p}")),
+            ))
+        }
+        _ => None,
+    }
+}
+
 /// The client's address: the peer, or behind a reverse proxy on this machine the address it
 /// forwards. Forwarded headers from anyone else are ignored.
 pub fn client_address(peer: Option<SocketAddr>, headers: &HeaderMap) -> Option<String> {
@@ -504,6 +600,9 @@ pub async fn count(State(state): State<AppState>, request: Request, next: Next) 
                 .ok()
         })
         .flatten();
+    // a request the site's own pages made: the front end's searches send their page as referrer
+    let from_site = referrer_host(header("referer")).is_some_and(|h| state.site.is_own_host(&h));
+    let query = request.uri().query().unwrap_or("").to_string();
     let estimated = channel == "web" || (channel == "api" && route == FRONT_END_ROUTE);
     let visitor = if usage.visitors && estimated && person {
         let peer = request
@@ -516,16 +615,31 @@ pub async fn count(State(state): State<AppState>, request: Request, next: Next) 
     };
     let started = Instant::now();
     let response = next.run(request).await;
+    let status = response.status().as_u16();
+    let search_total = response.extensions().get::<SearchTotal>().map(|s| s.0);
+    let event = (person && status < 400)
+        .then(|| {
+            event(
+                channel,
+                &route,
+                &query,
+                search_total,
+                from_site,
+                referrer.as_deref(),
+            )
+        })
+        .flatten();
     usage.record(Hit {
         channel,
         route,
         bot,
-        status: response.status().as_u16(),
+        status,
         duration_ms: started.elapsed().as_secs_f64() * 1000.0,
-        search_total: response.extensions().get::<SearchTotal>().map(|s| s.0),
+        search_total,
         visitor,
         referrer,
         commune,
+        event,
     });
     response
 }
@@ -620,6 +734,79 @@ mod tests {
         assert_eq!(page_template("/it/kantone/ti"), Some("/kantone/{code}"));
         assert_eq!(page_template("/de/kantone/ZH"), None);
         assert_eq!(page_template("/enx"), None);
+    }
+
+    #[test]
+    fn events_take_fixed_values_only() {
+        let original =
+            |query: &str| event("original", "/original/{sha256}", query, None, false, None);
+        assert_eq!(
+            original("commune=261&page=3&from=search&pos=2"),
+            Some(("original", "search 2-3".into()))
+        );
+        assert_eq!(
+            original("from=search&pos=1"),
+            Some(("original", "search 1".into()))
+        );
+        assert_eq!(
+            original("from=search&pos=40"),
+            Some(("original", "search 11+".into()))
+        );
+        assert_eq!(
+            original("from=search&pos=x"),
+            Some(("original", "search".into()))
+        );
+        assert_eq!(
+            original("from=list&pos=2"),
+            Some(("original", "list".into()))
+        );
+        assert_eq!(original("from=ask"), Some(("original", "ask".into())));
+        assert_eq!(
+            original("from=%3Cscript%3E"),
+            Some(("original", "none".into()))
+        );
+        assert_eq!(
+            original("fromage=search"),
+            Some(("original", "none".into()))
+        );
+        assert_eq!(original(""), Some(("original", "none".into())));
+        let search = |route: &str, total: Option<i64>, site: bool| {
+            event("api", route, "q=Name", total, site, None)
+        };
+        assert_eq!(
+            search("/api/pages", Some(0), true),
+            Some(("search", "text empty site".into()))
+        );
+        assert_eq!(
+            search("/api/documents", Some(4), false),
+            Some(("search", "titles hits direct".into()))
+        );
+        assert_eq!(search("/api/documents", None, true), None); // a further page
+        let finances = |query: &str| {
+            event(
+                "api",
+                "/api/communes/{bfs_id}/finances",
+                query,
+                None,
+                true,
+                None,
+            )
+        };
+        assert_eq!(finances("view=tab"), Some(("finances", "tab".into())));
+        assert_eq!(finances(""), Some(("finances", "overview".into())));
+        assert_eq!(
+            event(
+                "web",
+                "/gemeinden/{id}",
+                "",
+                None,
+                false,
+                Some("www.google.com")
+            ),
+            Some(("entry", "www.google.com /gemeinden/{id}".into()))
+        );
+        assert_eq!(event("web", "/", "", None, false, None), None);
+        assert_eq!(event("api", "/api/runs", "", None, true, None), None);
     }
 
     #[test]

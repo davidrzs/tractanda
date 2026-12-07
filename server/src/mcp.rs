@@ -200,6 +200,7 @@ impl Archive {
                 visitor: None,
                 referrer: None,
                 commune: None,
+                event: None,
             });
         }
     }

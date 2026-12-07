@@ -359,7 +359,7 @@
       >
         {t.capped.replaceAll('{n}', fmt(TEXT_CAP, lang))}
       </p>{/if}
-    {#each results.items as doc (doc.sha256)}<DocumentRow
+    {#each results.items as doc, i (doc.sha256)}<DocumentRow
         {doc}
         {lang}
         {commune}
@@ -369,6 +369,8 @@
         matching={'matching_pages' in doc ? doc.matching_pages : undefined}
         q={filters.q}
         fullText={!!text}
+        from={filters.q ? 'search' : 'list'}
+        position={filters.q ? filters.offset + i + 1 : undefined}
       />{:else}<div class="empty-state py-10">
         <h2 class="text-base font-medium">{empty ?? t.noResults}</h2>
         {#if filters.year}<p class="mt-2 text-sm text-muted-foreground">{t.unknownDate}</p>{/if}

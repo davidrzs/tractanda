@@ -321,7 +321,14 @@ nothing else, as rows by day:
 5. `communes`: `day, bfs_id, requests`: requests of the front end for a commune
    (`/api/communes/{bfs_id}`), from browsers only: each time a commune page opens (its tabs and
    the filters of its document list load without it).
-6. `ask`, when the chatbot is configured: `day, outcome, questions, usd`: questions per outcome
+6. `events`: `day, event, detail, requests`: what people do on the site, from browsers only, with
+   details from fixed values: `entry` (the linking domain and the page template opened),
+   `search` (`titles` or `text`, `hits` or `empty`, `site` when the site's pages asked, else
+   `direct`), `finances` (`tab`, or `overview` for the commune page's preview) and `original`
+   (where the link was followed, from the `from` the front end adds: `search`, `list`,
+   `finances`, `ask`, else `none`; for a search result also its position as `1`, `2-3`, `4-10`
+   or `11+`, from `pos`).
+7. `ask`, when the chatbot is configured: `day, outcome, questions, usd`: questions per outcome
    (`answered`, `too_broad`, `used_up`, `budget`, `busy`, `timeout`, `cancelled`, `empty`,
    `no_credit`, `failed`, `cached` for those answered again from what was kept, and `refused:<reason>` for those
    turned away before the model, as `POST /api/ask` names the reasons) and the dollars they cost.

@@ -204,7 +204,8 @@
     ]
       .filter(Boolean)
       .join(' · ');
-  const open = (v: FinanceValue) => `/original/${v.sha256}?commune=${bfs}&page=${v.page}`;
+  const open = (v: FinanceValue) =>
+    `/original/${v.sha256}?commune=${bfs}&page=${v.page}&from=finances`;
   const gap = (kind: 'accounts' | 'budget') => {
     const s = statuses.get(`${year}|${kind}`);
     if (s?.status === 'figures') return null;

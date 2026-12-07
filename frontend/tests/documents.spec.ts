@@ -27,7 +27,7 @@ test('commune page lists files with their contents, strips and data request', as
   await expect(booklet.locator('.strip .segment')).toHaveCount(5);
   const budget = booklet.locator('.strip .segment').nth(4);
   await expect(budget).toHaveAttribute('title', 'Budget, S. 13–40');
-  await expect(budget).toHaveAttribute('href', `/original/${sha(1)}?commune=121&page=13`);
+  await expect(budget).toHaveAttribute('href', `/original/${sha(1)}?commune=121&page=13&from=list`);
   await expect(budget).toHaveAttribute('style', /left: 30%; width: 70%/);
   await expect(booklet.locator('.sections a')).toHaveText([
     'Einladung und Traktanden S. 1–2',
@@ -39,11 +39,11 @@ test('commune page lists files with their contents, strips and data request', as
   await expect(booklet.locator('.sections a').nth(4)).toHaveClass(/family-money/);
   await expect(booklet.locator('.sections a').first()).toHaveAttribute(
     'href',
-    `/original/${sha(1)}?commune=121&page=1`
+    `/original/${sha(1)}?commune=121&page=1&from=list`
   );
   await expect(booklet.locator('.text-link')).toHaveAttribute(
     'href',
-    `/original/${sha(1)}?commune=121`
+    `/original/${sha(1)}?commune=121&from=list`
   );
   await expect(booklet.locator('.language')).toHaveCount(0);
   await expect(booklet.locator('.match')).toHaveCount(0);
@@ -117,7 +117,7 @@ test('selectors, content view and holdings chart', async ({ page }) => {
   );
   await expect(rows.first().locator('.match a')).toHaveAttribute(
     'href',
-    `/original/${sha(1)}?commune=121&page=13`
+    `/original/${sha(1)}?commune=121&page=13&from=list`
   );
   await expect(page.locator('.as-data code')).toHaveText(
     'GET /api/documents?commune=121&section=budget&offset=0&limit=20'
@@ -205,7 +205,7 @@ test('search lists every commune; the start page gives no document total', async
   // the same file at the first commune's address
   await expect(rows.nth(2).locator('.text-link')).toHaveAttribute(
     'href',
-    `/original/${sha(2)}?commune=117`
+    `/original/${sha(2)}?commune=117&from=list`
   );
   await expect(page.locator('.holdings')).toHaveCount(0);
   await expect(page.locator('.as-data code')).toHaveText('GET /api/documents?offset=0&limit=20');

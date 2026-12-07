@@ -572,6 +572,7 @@ pub async fn redirects(State(state): State<AppState>, request: Request, next: Ne
             visitor: None,
             referrer: None,
             commune: None,
+            event: None,
         });
     }
     Redirect::permanent(&format!("{}{path}{query}", state.site.public_url)).into_response()

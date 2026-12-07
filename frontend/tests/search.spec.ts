@@ -33,7 +33,7 @@ test('full-text search: matching pages, marks, filters, cap and paging', async (
   await expect(hits.locator('.hit-meta')).toHaveText(['S. 11 ↗ · Protokoll', 'S. 13 ↗ · Budget']);
   await expect(hits.first().locator('a')).toHaveAttribute(
     'href',
-    `/original/${sha(1)}?page=11&commune=121`
+    `/original/${sha(1)}?page=11&commune=121&from=search&pos=1`
   );
   await expect(hits.first().locator('a')).toHaveAttribute('target', '_blank');
   await expect(hits.first().locator('mark')).toHaveText(['Steuerfuss']);
@@ -45,7 +45,7 @@ test('full-text search: matching pages, marks, filters, cap and paging', async (
   // the shared file opens at its first commune's address
   await expect(rows.nth(1).locator('.hit a')).toHaveAttribute(
     'href',
-    `/original/${sha(2)}?page=5&commune=117`
+    `/original/${sha(2)}?page=5&commune=117&from=search&pos=2`
   );
   await expect(page.locator('.as-data code')).toHaveText(
     'GET /api/pages?q=Steuerfuss&offset=0&limit=20'

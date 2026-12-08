@@ -51,7 +51,9 @@
         <p class="hit-meta flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
           <a
             class="font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
-            href={originalLink(hit.original_url, at, undefined, from, position)}
+            href={originalLink(hit.original_url, at)}
+            data-from={from}
+            data-position={position}
             target="_blank"
             rel="nofollow noreferrer"
             title={t.openAt.replace('{n}', fmt(hit.page, lang))}

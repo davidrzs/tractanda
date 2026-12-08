@@ -6,7 +6,7 @@ export async function load({ params, fetch, parent, url }) {
   const overview = url.pathname.replace(/\/finanzen\/?$/, '');
   const { commune } = await parent();
   if (!commune.finance_figures) redirect(307, overview);
-  const finances: Finances = await api(fetch, `/communes/${params.id}/finances?view=tab`);
+  const finances: Finances = await api(fetch, `/communes/${params.id}/finances`);
   if (!finances.values.length) redirect(307, overview);
   return { finances };
 }

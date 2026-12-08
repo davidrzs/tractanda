@@ -1,12 +1,17 @@
 //! In-house usage statistics in a separate SQLite file: daily aggregates per channel, route
 //! template, bot flag and status, kept for good, with the names of recognised crawlers and the
-//! domains of the sites that link to a page, which communes' pages browsers open, and what people
-//! do on the site as daily counts of fixed events (`event`). No raw paths, query strings, search
-//! terms, headers or IP addresses are stored. The daily visitor estimates keep an HMAC of address and browser
+//! domains of the sites that link to a page, which communes' pages browsers open, and who uses the
+//! API (`api_clients`: per route, whether the site's own pages asked or a client directly, and the
+//! kind of client). No raw paths, query strings, search terms, headers or IP addresses are stored. The daily visitor estimates keep an HMAC of address and browser
 //! under a key that is replaced every day; once the day is over its key and its HMACs are deleted
 //! and only their number stays. There are two estimates: clients that load a page, and browsers
 //! that also run the front end (it asks for `/api/communes` on every page load), which tells
 //! people apart from programs that only fetch HTML.
+//!
+//! What people do on the site comes from the front end itself (`POST /api/beacon`, `beacon`): a
+//! visit's steps under an id the page draws at random and keeps in memory only, with fixed values
+//! for everything else. Programs that do not run the front end never send them. A visit's steps are
+//! kept for 90 days (`STEP_DAYS`), then only their daily counts.
 //!
 //! `GET /api/usage` reports these counts to the operator: it needs the token in `USAGE_TOKEN`
 //! and is not part of the public API.
@@ -16,8 +21,9 @@ use std::path::Path;
 use std::time::{Duration, Instant};
 
 use axum::Json;
+use axum::body::Bytes;
 use axum::extract::{ConnectInfo, MatchedPath, Request, State};
-use axum::http::{HeaderMap, HeaderValue, Method, header};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use hmac::{Hmac, KeyInit, Mac};
@@ -51,8 +57,20 @@ CREATE TABLE IF NOT EXISTS bots (
 CREATE TABLE IF NOT EXISTS communes (
     day TEXT, bfs_id INTEGER, requests INTEGER NOT NULL, PRIMARY KEY (day, bfs_id)
 );
-CREATE TABLE IF NOT EXISTS events (
-    day TEXT, event TEXT, detail TEXT, requests INTEGER NOT NULL, PRIMARY KEY (day, event, detail)
+CREATE TABLE IF NOT EXISTS api_clients (
+    day TEXT, route TEXT, source TEXT, client TEXT, requests INTEGER NOT NULL,
+    searches INTEGER NOT NULL, empty_searches INTEGER NOT NULL,
+    PRIMARY KEY (day, route, source, client)
+);
+CREATE TABLE IF NOT EXISTS steps (
+    day TEXT, session TEXT, seq INTEGER, ms INTEGER, kind TEXT, page TEXT, commune INTEGER,
+    detail TEXT, PRIMARY KEY (session, seq)
+);
+CREATE INDEX IF NOT EXISTS steps_day ON steps (day);
+CREATE TABLE IF NOT EXISTS daily_sessions (day TEXT PRIMARY KEY, sessions INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS daily_steps (
+    day TEXT, kind TEXT, page TEXT, steps INTEGER NOT NULL, sessions INTEGER NOT NULL,
+    PRIMARY KEY (day, kind, page)
 );
 ";
 
@@ -62,8 +80,21 @@ const BOTS: &str = "SELECT day, name, requests FROM bots WHERE day >= date('now'
                     ORDER BY day, requests DESC, name";
 const COMMUNES: &str = "SELECT day, bfs_id, requests FROM communes WHERE day >= date('now', ?) \
                         ORDER BY day, requests DESC, bfs_id";
-const EVENTS: &str = "SELECT day, event, detail, requests FROM events WHERE day >= date('now', ?) \
-                      ORDER BY day, event, requests DESC, detail";
+const API_CLIENTS: &str = "SELECT day, route, source, client, requests, searches, empty_searches \
+                           FROM api_clients WHERE day >= date('now', ?) \
+                           ORDER BY day, route, source, requests DESC, client";
+const SESSIONS: &str = "SELECT day, max(sessions), max(steps) FROM ( \
+                        SELECT day, count(DISTINCT session) AS sessions, count(*) AS steps \
+                        FROM steps GROUP BY day \
+                        UNION ALL SELECT d.day, d.sessions, (SELECT sum(steps) FROM daily_steps s \
+                        WHERE s.day = d.day) FROM daily_sessions d) \
+                        WHERE day >= date('now', ?) GROUP BY day ORDER BY day";
+
+/// How long a visit's steps are kept; after that only their daily counts.
+pub const STEP_DAYS: i64 = 90;
+/// The most steps one visit may send, and the most stored on one day.
+const STEPS_PER_SESSION: u32 = 300;
+const STEPS_PER_DAY: i64 = 200_000;
 
 /// The route whose requests count browsers that run the front end: its layout asks for it on
 /// every page load.
@@ -95,8 +126,9 @@ pub struct Hit {
     pub referrer: Option<String>,
     /// The commune whose page a browser opened (`COMMUNE_ROUTE`).
     pub commune: Option<i64>,
-    /// What a person did (`event`): the event and its detail, both from fixed values.
-    pub event: Option<(&'static str, String)>,
+    /// For a request to the API or an original: whether the site's own pages made it ("site") or a
+    /// client directly ("direct"), counted with the kind of client in `api_clients`.
+    pub source: Option<&'static str>,
 }
 
 #[derive(Clone)]
@@ -147,8 +179,8 @@ impl Usage {
     }
 
     /// The counts of the last `days` days, today included: the rows of `totals`, the visitor
-    /// estimates (today's so far), the linking domains, the crawlers and the communes whose pages
-    /// browsers opened.
+    /// estimates (today's so far), the linking domains, the crawlers, the communes whose pages
+    /// browsers opened, the API's clients and the visits the front end reported.
     pub async fn report(&self, days: i64) -> sqlx::Result<Value> {
         let since = format!("-{} days", days - 1);
         let totals: Vec<TotalsRow> = sqlx::query_as(
@@ -176,7 +208,12 @@ impl Usage {
             .bind(&since)
             .fetch_all(&self.pool)
             .await?;
-        let events: Vec<(String, String, String, i64)> = sqlx::query_as(EVENTS)
+        type ApiRow = (String, String, String, String, i64, i64, i64);
+        let api_clients: Vec<ApiRow> = sqlx::query_as(API_CLIENTS)
+            .bind(&since)
+            .fetch_all(&self.pool)
+            .await?;
+        let sessions: Vec<(String, i64, Option<i64>)> = sqlx::query_as(SESSIONS)
             .bind(&since)
             .fetch_all(&self.pool)
             .await?;
@@ -197,8 +234,12 @@ impl Usage {
             "communes": communes.into_iter().map(|r| json!({
                 "day": r.0, "bfs_id": r.1, "requests": r.2,
             })).collect::<Vec<_>>(),
-            "events": events.into_iter().map(|r| json!({
-                "day": r.0, "event": r.1, "detail": r.2, "requests": r.3,
+            "api_clients": api_clients.into_iter().map(|r| json!({
+                "day": r.0, "route": r.1, "source": r.2, "client": r.3, "requests": r.4,
+                "searches": r.5, "empty_searches": r.6,
+            })).collect::<Vec<_>>(),
+            "sessions": sessions.into_iter().map(|r| json!({
+                "day": r.0, "sessions": r.1, "steps": r.2,
             })).collect::<Vec<_>>(),
         }))
     }
@@ -284,13 +325,18 @@ async fn write(pool: &SqlitePool, hit: Hit) -> sqlx::Result<()> {
         .execute(&mut *tx)
         .await?;
     }
-    if let Some((event, detail)) = &hit.event {
+    if let Some(source) = hit.source {
         sqlx::query(
-            "INSERT INTO events VALUES (date('now'), ?, ?, 1) \
-             ON CONFLICT (day, event, detail) DO UPDATE SET requests = requests + 1",
+            "INSERT INTO api_clients VALUES (date('now'), ?, ?, ?, 1, ?, ?) \
+             ON CONFLICT (day, route, source, client) DO UPDATE SET requests = requests + 1, \
+             searches = searches + excluded.searches, \
+             empty_searches = empty_searches + excluded.empty_searches",
         )
-        .bind(event)
-        .bind(detail)
+        .bind(&hit.route)
+        .bind(source)
+        .bind(hit.bot.unwrap_or("browser"))
+        .bind(hit.search_total.is_some())
+        .bind(hit.search_total == Some(0))
         .execute(&mut *tx)
         .await?;
     }
@@ -459,84 +505,15 @@ pub fn page_template(path: &str) -> Option<&'static str> {
 fn classify(matched: Option<&str>, path: &str) -> Option<(&'static str, String)> {
     match matched {
         // MCP tools are counted one by one by the MCP handler; the operator's report is not counted
-        Some("/mcp") | Some("/api/{*rest}") | Some("/api/usage") | Some("/api/usage/questions") => {
-            None
-        }
+        Some("/mcp")
+        | Some("/api/{*rest}")
+        | Some("/api/usage")
+        | Some("/api/usage/questions")
+        | Some("/api/usage/steps") => None,
         Some(route) if route.starts_with("/api/") => Some(("api", route.to_string())),
         Some(route @ "/original/{sha256}") => Some(("original", route.to_string())),
         // pages, whether the server renders their facts or only serves the front end
         _ => page_template(path).map(|r| ("web", r.to_string())),
-    }
-}
-
-/// Where on the site a link to an original was followed: the `from` the front end adds to it.
-const ORIGIN_AREAS: [&str; 4] = ["search", "list", "finances", "ask"];
-
-/// The value of `key` in a query string, as it stands; only compared with fixed values.
-fn param<'a>(query: &'a str, key: &str) -> Option<&'a str> {
-    query
-        .split('&')
-        .find_map(|pair| pair.strip_prefix(key)?.strip_prefix('='))
-}
-
-/// A result's position in a search, in the ranges the report shows.
-fn position_range(position: u32) -> Option<&'static str> {
-    match position {
-        0 => None,
-        1 => Some("1"),
-        2..=3 => Some("2-3"),
-        4..=10 => Some("4-10"),
-        _ => Some("11+"),
-    }
-}
-
-/// The event a person's successful request counts as, with a detail from fixed values only:
-/// `entry` (the linking domain and the page opened), `search` (title or full-text search, with or
-/// without results, from the site's pages or a direct client), `finances` (a commune's finance
-/// tab or the overview's preview) and `original` (where on the site the link was followed, and a
-/// search result's position).
-pub fn event(
-    channel: &str,
-    route: &str,
-    query: &str,
-    search_total: Option<i64>,
-    from_site: bool,
-    entry: Option<&str>,
-) -> Option<(&'static str, String)> {
-    match (channel, route) {
-        ("web", _) => entry.map(|host| ("entry", format!("{host} {route}"))),
-        ("api", "/api/documents" | "/api/pages") => search_total.map(|total| {
-            let kind = if route == "/api/pages" {
-                "text"
-            } else {
-                "titles"
-            };
-            let found = if total == 0 { "empty" } else { "hits" };
-            let source = if from_site { "site" } else { "direct" };
-            ("search", format!("{kind} {found} {source}"))
-        }),
-        ("api", "/api/communes/{bfs_id}/finances") => {
-            let view = if param(query, "view") == Some("tab") {
-                "tab"
-            } else {
-                "overview"
-            };
-            Some(("finances", view.to_string()))
-        }
-        ("original", _) => {
-            let from = param(query, "from")
-                .and_then(|f| ORIGIN_AREAS.iter().find(|a| **a == f))
-                .copied()
-                .unwrap_or("none");
-            let position = (from == "search")
-                .then(|| param(query, "pos")?.parse().ok().and_then(position_range))
-                .flatten();
-            Some((
-                "original",
-                position.map_or(from.to_string(), |p| format!("{from} {p}")),
-            ))
-        }
-        _ => None,
     }
 }
 
@@ -600,9 +577,14 @@ pub async fn count(State(state): State<AppState>, request: Request, next: Next) 
                 .ok()
         })
         .flatten();
-    // a request the site's own pages made: the front end's searches send their page as referrer
-    let from_site = referrer_host(header("referer")).is_some_and(|h| state.site.is_own_host(&h));
-    let query = request.uri().query().unwrap_or("").to_string();
+    // a request the site's own pages made: the front end sends its page as referrer
+    let source = matches!(channel, "api" | "original").then(|| {
+        if referrer_host(header("referer")).is_some_and(|h| state.site.is_own_host(&h)) {
+            "site"
+        } else {
+            "direct"
+        }
+    });
     let estimated = channel == "web" || (channel == "api" && route == FRONT_END_ROUTE);
     let visitor = if usage.visitors && estimated && person {
         let peer = request
@@ -617,18 +599,6 @@ pub async fn count(State(state): State<AppState>, request: Request, next: Next) 
     let response = next.run(request).await;
     let status = response.status().as_u16();
     let search_total = response.extensions().get::<SearchTotal>().map(|s| s.0);
-    let event = (person && status < 400)
-        .then(|| {
-            event(
-                channel,
-                &route,
-                &query,
-                search_total,
-                from_site,
-                referrer.as_deref(),
-            )
-        })
-        .flatten();
     usage.record(Hit {
         channel,
         route,
@@ -639,14 +609,336 @@ pub async fn count(State(state): State<AppState>, request: Request, next: Next) 
         visitor,
         referrer,
         commune,
-        event,
+        source,
     });
     response
+}
+
+/// One step of a visit as the front end sends it (`POST /api/beacon`); `step` checks every field.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BeaconStep {
+    /// The visit: drawn at random by the page, kept in its memory only.
+    session: String,
+    /// The step's number in the visit, from 0.
+    seq: u32,
+    /// Milliseconds since the visit began.
+    ms: u64,
+    kind: String,
+    /// The page's route template, without the language.
+    page: Option<String>,
+    commune: Option<i64>,
+    canton: Option<String>,
+    /// The first step's linking domain.
+    referrer: Option<String>,
+    lang: Option<String>,
+    device: Option<String>,
+    /// A search: titles or text, its number of results, the filters set (names only) and the
+    /// page of results.
+    mode: Option<String>,
+    hits: Option<u64>,
+    filters: Option<Vec<String>>,
+    results_page: Option<u32>,
+    /// An original opened: where on the site, and a search result's position.
+    from: Option<String>,
+    position: Option<u32>,
+}
+
+/// A checked step, as it is stored.
+#[derive(Debug, PartialEq)]
+pub struct Step {
+    pub session: String,
+    pub seq: u32,
+    pub ms: u64,
+    pub kind: &'static str,
+    pub page: Option<&'static str>,
+    pub commune: Option<i64>,
+    /// The kind's other fields, from fixed values; None when there are none.
+    pub detail: Option<Value>,
+}
+
+/// `view` a page, `search` (a search submitted, or its next page of results), `open` an original,
+/// `hide` the tab (the visit's end, or a pause).
+const STEP_KINDS: [&str; 4] = ["view", "search", "open", "hide"];
+const STEP_PAGES: [&str; 10] = [
+    "/",
+    "/suche",
+    "/ueber-uns",
+    "/datenschutz",
+    "/api",
+    "/lizenzen",
+    "/gemeinden/{id}",
+    "/gemeinden/{id}/dokumente",
+    "/gemeinden/{id}/finanzen",
+    "/kantone/{code}",
+];
+const LANGS: [&str; 4] = ["de", "fr", "it", "en"];
+const DEVICES: [&str; 2] = ["mobile", "desktop"];
+const SEARCH_MODES: [&str; 2] = ["titles", "text"];
+/// The document list's filters (frontend/src/lib/documents.ts), by name.
+const FILTER_NAMES: [&str; 7] = [
+    "section",
+    "family",
+    "first_family",
+    "body",
+    "year",
+    "canton",
+    "commune",
+];
+/// Where on the site an original is opened from.
+const OPEN_FROM: [&str; 4] = ["search", "list", "finances", "ask"];
+const CANTONS: [&str; 26] = [
+    "AG", "AI", "AR", "BE", "BL", "BS", "FR", "GE", "GL", "GR", "JU", "LU", "NE", "NW", "OW", "SG",
+    "SH", "SO", "SZ", "TG", "TI", "UR", "VD", "VS", "ZG", "ZH",
+];
+
+/// The fixed value equal to `given`, if there is one.
+fn fixed(values: &[&'static str], given: Option<&str>) -> Option<&'static str> {
+    let given = given?;
+    values.iter().find(|v| **v == given).copied()
+}
+
+/// A number of search results in the ranges stored.
+fn hits_range(hits: u64) -> &'static str {
+    match hits {
+        0 => "0",
+        1..=9 => "1-9",
+        10..=99 => "10-99",
+        _ => "100+",
+    }
+}
+
+/// The step to store, or None when a field is not one of the fixed values: an unknown kind, page or
+/// value, a malformed visit id, a visit past `STEPS_PER_SESSION`. `own_host` tells the site's own
+/// domains, which are no linking site.
+pub fn step(raw: BeaconStep, own_host: impl Fn(&str) -> bool) -> Option<Step> {
+    let session_ok = (16..=64).contains(&raw.session.len())
+        && raw
+            .session
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-');
+    if !session_ok || raw.seq >= STEPS_PER_SESSION {
+        return None;
+    }
+    let kind = fixed(&STEP_KINDS, Some(&raw.kind))?;
+    let page = match raw.page.as_deref() {
+        None => None,
+        given => Some(fixed(&STEP_PAGES, given)?),
+    };
+    let commune = match raw.commune {
+        None => None,
+        Some(id @ 1..=9999) => Some(id),
+        Some(_) => return None,
+    };
+    let mut detail = serde_json::Map::new();
+    let mut put = |key: &str, value: Value| {
+        detail.insert(key.to_string(), value);
+    };
+    if let Some(code) = raw.canton.as_deref() {
+        put(
+            "canton",
+            json!(fixed(&CANTONS, Some(&code.to_ascii_uppercase()))?),
+        );
+    }
+    match kind {
+        "view" => {
+            if let Some(host) = raw.referrer.as_deref() {
+                let host = referrer_host(&format!("https://{host}/")).filter(|h| h == host)?;
+                // a page of this site is no linking site
+                if !own_host(&host) {
+                    put("referrer", json!(host));
+                }
+            }
+            if let Some(lang) = raw.lang.as_deref() {
+                put("lang", json!(fixed(&LANGS, Some(lang))?));
+            }
+            if let Some(device) = raw.device.as_deref() {
+                put("device", json!(fixed(&DEVICES, Some(device))?));
+            }
+        }
+        "search" => {
+            put("mode", json!(fixed(&SEARCH_MODES, raw.mode.as_deref())?));
+            put("hits", json!(hits_range(raw.hits?)));
+            let mut filters = Vec::new();
+            for name in raw.filters.unwrap_or_default() {
+                let name = fixed(&FILTER_NAMES, Some(&name))?;
+                if !filters.contains(&name) {
+                    filters.push(name);
+                }
+            }
+            filters.sort_unstable();
+            if !filters.is_empty() {
+                put("filters", json!(filters));
+            }
+            put(
+                "results_page",
+                json!(raw.results_page.unwrap_or(1).clamp(1, 1000)),
+            );
+        }
+        "open" => {
+            let from = fixed(&OPEN_FROM, raw.from.as_deref())?;
+            put("from", json!(from));
+            if let Some(position) = raw.position.filter(|p| (1..=10_000).contains(p)) {
+                put("position", json!(position));
+            }
+        }
+        _ => {}
+    }
+    Some(Step {
+        session: raw.session,
+        seq: raw.seq,
+        ms: raw.ms.min(86_400_000),
+        kind,
+        page,
+        commune,
+        detail: (!detail.is_empty()).then_some(Value::Object(detail)),
+    })
+}
+
+impl Usage {
+    /// Store a visit's step in the background, and turn the steps past `STEP_DAYS` into daily
+    /// counts.
+    pub fn record_step(&self, step: Step) {
+        let pool = self.pool.clone();
+        tokio::spawn(async move {
+            if write_step(&pool, step).await.is_err() {
+                tracing::warn!("a visit's step could not be stored");
+            }
+        });
+    }
+
+    /// The visits' steps of the last `days` days, in order.
+    pub async fn steps(&self, days: i64) -> sqlx::Result<Value> {
+        type StepRow = (
+            String,
+            String,
+            i64,
+            i64,
+            String,
+            Option<String>,
+            Option<i64>,
+            Option<String>,
+        );
+        let rows: Vec<StepRow> = sqlx::query_as(
+            "SELECT day, session, seq, ms, kind, page, commune, detail FROM steps \
+             WHERE day >= date('now', ?) ORDER BY day, session, seq",
+        )
+        .bind(format!("-{} days", days - 1))
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(Value::Array(
+            rows.into_iter()
+                .map(|r| {
+                    let detail =
+                        r.7.and_then(|d| serde_json::from_str(&d).ok())
+                            .unwrap_or(Value::Null);
+                    json!({
+                        "day": r.0, "session": r.1, "seq": r.2, "ms": r.3, "kind": r.4,
+                        "page": r.5, "commune": r.6, "detail": detail,
+                    })
+                })
+                .collect(),
+        ))
+    }
+}
+
+async fn write_step(pool: &SqlitePool, step: Step) -> sqlx::Result<()> {
+    let mut tx = pool.begin().await?;
+    // the first statement writes, so the transaction holds the write lock from the start
+    let kept = format!("-{STEP_DAYS} days");
+    for statement in [
+        "INSERT OR IGNORE INTO daily_sessions SELECT day, count(DISTINCT session) FROM steps \
+         WHERE day < date('now', ?) GROUP BY day",
+        "INSERT OR IGNORE INTO daily_steps SELECT day, kind, coalesce(page, ''), count(*), \
+         count(DISTINCT session) FROM steps WHERE day < date('now', ?) GROUP BY 1, 2, 3",
+        "DELETE FROM steps WHERE day < date('now', ?)",
+    ] {
+        sqlx::query(statement).bind(&kept).execute(&mut *tx).await?;
+    }
+    sqlx::query(
+        "INSERT OR IGNORE INTO steps SELECT date('now'), ?, ?, ?, ?, ?, ?, ? \
+         WHERE (SELECT count(*) FROM steps WHERE day = date('now')) < ?",
+    )
+    .bind(&step.session)
+    .bind(i64::from(step.seq))
+    .bind(i64::try_from(step.ms).unwrap_or(i64::MAX))
+    .bind(step.kind)
+    .bind(step.page)
+    .bind(step.commune)
+    .bind(step.detail.as_ref().map(Value::to_string))
+    .bind(STEPS_PER_DAY)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await
+}
+
+/// `POST /api/beacon`: a step of a visit from the front end (`BeaconStep`), stored when every field
+/// is one of the fixed values. Nothing is stored for a crawler's user agent, for a browser that
+/// asks not to be tracked (`DNT`, `Sec-GPC`) or while visitors are not estimated. 204, or 400 for a
+/// step that is not one.
+pub async fn beacon(State(state): State<AppState>, headers: HeaderMap, body: Bytes) -> StatusCode {
+    let Some(usage) = state.usage.as_ref().filter(|u| u.visitors) else {
+        return StatusCode::NO_CONTENT;
+    };
+    let header = |name: &str| {
+        headers
+            .get(name)
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or("")
+    };
+    if bot_name(header("user-agent")).is_some() || header("dnt") == "1" || header("sec-gpc") == "1"
+    {
+        return StatusCode::NO_CONTENT;
+    }
+    let Some(step) = serde_json::from_slice(&body)
+        .ok()
+        .and_then(|raw| step(raw, |host| state.site.is_own_host(host)))
+    else {
+        return StatusCode::BAD_REQUEST;
+    };
+    usage.record_step(step);
+    StatusCode::NO_CONTENT
 }
 
 #[derive(Deserialize)]
 pub struct ReportParams {
     days: Option<i64>,
+}
+
+/// The usage statistics for the holder of the report's token: 404 while no token is set, 401
+/// without the right one.
+fn operator<'a>(state: &'a AppState, headers: &HeaderMap) -> Result<&'a Usage, Box<Response>> {
+    let Some(usage) = state.usage.as_ref().filter(|u| u.token.is_some()) else {
+        return Err(Box::new(ApiError::not_found("Not Found").into_response()));
+    };
+    if !usage.authorised(headers) {
+        let mut response = ApiError::unauthorized().into_response();
+        response
+            .headers_mut()
+            .insert(header::WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));
+        return Err(Box::new(response));
+    }
+    Ok(usage)
+}
+
+/// `GET /api/usage/steps?days=<n>`: the visits' steps of the last 7 days, or of `days` (1 to
+/// `STEP_DAYS`); for the operator, with the token of the usage report.
+pub async fn steps(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<ReportParams>,
+) -> Response {
+    let usage = match operator(&state, &headers) {
+        Ok(usage) => usage,
+        Err(response) => return *response,
+    };
+    match usage
+        .steps(params.days.unwrap_or(7).clamp(1, STEP_DAYS))
+        .await
+    {
+        Ok(rows) => ([(header::CACHE_CONTROL, "no-store")], Json(rows)).into_response(),
+        Err(error) => ApiError::from(error).into_response(),
+    }
 }
 
 /// `GET /api/usage?days=<n>`: the operator's report (`Usage::report`) of the last 30 days, or of
@@ -656,16 +948,10 @@ pub async fn report(
     headers: HeaderMap,
     Query(params): Query<ReportParams>,
 ) -> Response {
-    let Some(usage) = state.usage.as_ref().filter(|u| u.token.is_some()) else {
-        return ApiError::not_found("Not Found").into_response();
+    let usage = match operator(&state, &headers) {
+        Ok(usage) => usage,
+        Err(response) => return *response,
     };
-    if !usage.authorised(&headers) {
-        let mut response = ApiError::unauthorized().into_response();
-        response
-            .headers_mut()
-            .insert(header::WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));
-        return response;
-    }
     let days = params.days.unwrap_or(30).clamp(1, 3660);
     let mut report = match usage.report(days).await {
         Ok(report) => report,
@@ -688,18 +974,11 @@ pub async fn questions(
     headers: HeaderMap,
     Query(params): Query<ReportParams>,
 ) -> Response {
-    let (Some(usage), Some(ask)) = (
-        state.usage.as_ref().filter(|u| u.token.is_some()),
-        state.ask.as_ref(),
-    ) else {
+    let Some(ask) = state.ask.as_ref() else {
         return ApiError::not_found("Not Found").into_response();
     };
-    if !usage.authorised(&headers) {
-        let mut response = ApiError::unauthorized().into_response();
-        response
-            .headers_mut()
-            .insert(header::WWW_AUTHENTICATE, HeaderValue::from_static("Bearer"));
-        return response;
+    if let Err(response) = operator(&state, &headers) {
+        return *response;
     }
     match ask
         .store
@@ -734,79 +1013,6 @@ mod tests {
         assert_eq!(page_template("/it/kantone/ti"), Some("/kantone/{code}"));
         assert_eq!(page_template("/de/kantone/ZH"), None);
         assert_eq!(page_template("/enx"), None);
-    }
-
-    #[test]
-    fn events_take_fixed_values_only() {
-        let original =
-            |query: &str| event("original", "/original/{sha256}", query, None, false, None);
-        assert_eq!(
-            original("commune=261&page=3&from=search&pos=2"),
-            Some(("original", "search 2-3".into()))
-        );
-        assert_eq!(
-            original("from=search&pos=1"),
-            Some(("original", "search 1".into()))
-        );
-        assert_eq!(
-            original("from=search&pos=40"),
-            Some(("original", "search 11+".into()))
-        );
-        assert_eq!(
-            original("from=search&pos=x"),
-            Some(("original", "search".into()))
-        );
-        assert_eq!(
-            original("from=list&pos=2"),
-            Some(("original", "list".into()))
-        );
-        assert_eq!(original("from=ask"), Some(("original", "ask".into())));
-        assert_eq!(
-            original("from=%3Cscript%3E"),
-            Some(("original", "none".into()))
-        );
-        assert_eq!(
-            original("fromage=search"),
-            Some(("original", "none".into()))
-        );
-        assert_eq!(original(""), Some(("original", "none".into())));
-        let search = |route: &str, total: Option<i64>, site: bool| {
-            event("api", route, "q=Name", total, site, None)
-        };
-        assert_eq!(
-            search("/api/pages", Some(0), true),
-            Some(("search", "text empty site".into()))
-        );
-        assert_eq!(
-            search("/api/documents", Some(4), false),
-            Some(("search", "titles hits direct".into()))
-        );
-        assert_eq!(search("/api/documents", None, true), None); // a further page
-        let finances = |query: &str| {
-            event(
-                "api",
-                "/api/communes/{bfs_id}/finances",
-                query,
-                None,
-                true,
-                None,
-            )
-        };
-        assert_eq!(finances("view=tab"), Some(("finances", "tab".into())));
-        assert_eq!(finances(""), Some(("finances", "overview".into())));
-        assert_eq!(
-            event(
-                "web",
-                "/gemeinden/{id}",
-                "",
-                None,
-                false,
-                Some("www.google.com")
-            ),
-            Some(("entry", "www.google.com /gemeinden/{id}".into()))
-        );
-        assert_eq!(event("web", "/", "", None, false, None), None);
-        assert_eq!(event("api", "/api/runs", "", None, true, None), None);
     }
 
     #[test]

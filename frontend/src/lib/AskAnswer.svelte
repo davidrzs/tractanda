@@ -23,14 +23,9 @@
   }
   // the originals open in a new tab, as in the document list; the site's own pages in this one
   const opens = (href: string) =>
-    href.startsWith('/original/') ? { target: '_blank', rel: 'nofollow noreferrer' } : {};
-  // an original opened from an answer is counted as such (server/src/usage.rs)
-  const via = (href: string) => {
-    if (!href.startsWith('/original/')) return href;
-    const [path, hash] = href.split('#', 2);
-    const link = `${path}${path.includes('?') ? '&' : '?'}from=ask`;
-    return hash === undefined ? link : `${link}#${hash}`;
-  };
+    href.startsWith('/original/')
+      ? { target: '_blank', rel: 'nofollow noreferrer', 'data-from': 'ask' }
+      : {};
   const link =
     'rounded-sm font-medium text-foreground underline decoration-zinc-300 underline-offset-4 hover:decoration-zinc-900';
 
@@ -91,7 +86,7 @@
               {#each block.lines as line}<li>
                   {#each line as part}{#if part.href}<a
                         class={link}
-                        href={via(part.href)}
+                        href={part.href}
                         {...opens(part.href)}>{part.text}</a
                       >{:else if part.bold}<strong>{part.text}</strong
                       >{:else}{part.text}{/if}{/each}
@@ -101,7 +96,7 @@
             {#each block.lines as line}<p>
                 {#each line as part}{#if part.href}<a
                       class={link}
-                      href={via(part.href)}
+                      href={part.href}
                       {...opens(part.href)}>{part.text}</a
                     >{:else if part.bold}<strong>{part.text}</strong>{:else}{part.text}{/if}{/each}
               </p>{/each}

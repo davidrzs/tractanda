@@ -33,7 +33,7 @@ test('full-text search: matching pages, marks, filters, cap and paging', async (
   await expect(hits.locator('.hit-meta')).toHaveText(['S. 11 ↗ · Protokoll', 'S. 13 ↗ · Budget']);
   await expect(hits.first().locator('a')).toHaveAttribute(
     'href',
-    `/original/${sha(1)}?page=11&commune=121&from=search&pos=1`
+    `/original/${sha(1)}?page=11&commune=121`
   );
   await expect(hits.first().locator('a')).toHaveAttribute('target', '_blank');
   await expect(hits.first().locator('mark')).toHaveText(['Steuerfuss']);
@@ -45,7 +45,7 @@ test('full-text search: matching pages, marks, filters, cap and paging', async (
   // the shared file opens at its first commune's address
   await expect(rows.nth(1).locator('.hit a')).toHaveAttribute(
     'href',
-    `/original/${sha(2)}?page=5&commune=117&from=search&pos=2`
+    `/original/${sha(2)}?page=5&commune=117`
   );
   await expect(page.locator('.as-data code')).toHaveText(
     'GET /api/pages?q=Steuerfuss&offset=0&limit=20'
@@ -196,4 +196,62 @@ test('commune page search, title list of a commune, languages and phone', async 
   ).toBeTruthy();
   await page.screenshot({ path: 'test-results/search-commune-mobile.png' });
   expect(errors).toEqual([]);
+});
+
+test('a visit reports its steps with fixed values only', async ({ page, context }) => {
+  const steps: Record<string, unknown>[] = [];
+  await context.route('**/api/beacon', async (route) => {
+    steps.push(JSON.parse(route.request().postData() ?? '{}'));
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto('/de/suche');
+  const box = page.getByLabel('Stichwort oder Frage …');
+  await box.fill('Steuerfuss');
+  await box.press('Enter');
+  await expect(page.locator('.result-count')).toHaveText(/^21\s+Ergebnisse/);
+  // the same search again is no new step
+  await box.press('Enter');
+  const popup = page.waitForEvent('popup');
+  await page.locator('.document-row').nth(1).locator('.hit a').first().click();
+  await (await popup).close();
+  await expect.poll(() => steps.length).toBe(3);
+  const session = steps[0].session;
+  expect(String(session)).toMatch(/^[0-9a-f-]{16,64}$/);
+  expect(steps.map(({ session: s, ms, ...rest }) => [s === session, typeof ms, rest])).toEqual([
+    [true, 'number', { seq: 0, kind: 'view', page: '/suche', lang: 'de', device: 'desktop' }],
+    [
+      true,
+      'number',
+      {
+        seq: 1,
+        kind: 'search',
+        page: '/suche',
+        mode: 'text',
+        hits: 21,
+        filters: [],
+        results_page: 1
+      }
+    ],
+    [true, 'number', { seq: 2, kind: 'open', page: '/suche', from: 'search', position: 2 }]
+  ]);
+  // nothing of the words searched
+  expect(JSON.stringify(steps)).not.toContain('Steuerfuss');
+});
+
+test('a browser that asks not to be tracked reports nothing', async ({ browser }) => {
+  const context = await browser.newContext({ extraHTTPHeaders: {} });
+  await context.addInitScript(() =>
+    Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: () => true })
+  );
+  let sent = 0;
+  await context.route('**/api/beacon', async (route) => {
+    sent += 1;
+    await route.fulfill({ status: 204 });
+  });
+  const page = await context.newPage();
+  await page.goto('/de/suche?q=Steuerfuss');
+  await expect(page.locator('.result-count')).toHaveText(/^21\s+Ergebnisse/);
+  await page.waitForTimeout(300);
+  expect(sent).toBe(0);
+  await context.close();
 });

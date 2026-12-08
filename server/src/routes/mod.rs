@@ -9,6 +9,7 @@ mod openapi;
 mod pages;
 
 use axum::Router;
+use axum::extract::DefaultBodyLimit;
 use axum::extract::{Path, State};
 use axum::routing::{get, post};
 
@@ -32,6 +33,12 @@ pub fn router() -> Router<AppState> {
         // the operator's usage report: needs a token, not part of the public API
         .route("/api/usage", get(crate::usage::report))
         .route("/api/usage/questions", get(crate::usage::questions))
+        .route("/api/usage/steps", get(crate::usage::steps))
+        // a visit's steps from the front end (usage.rs)
+        .route(
+            "/api/beacon",
+            post(crate::usage::beacon).layer(DefaultBodyLimit::max(2048)),
+        )
         // the chatbot
         .route("/api/ask", post(ask::ask))
         .route("/api/ask/challenge", get(ask::challenge))

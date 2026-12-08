@@ -7,6 +7,8 @@
   import Brand from '$lib/components/Brand.svelte';
   import { page } from '$app/state';
   import { onMount } from 'svelte';
+  import { afterNavigate } from '$app/navigation';
+  import { startVisit, viewed } from '$lib/beacon';
   import { copy, href, type Lang } from '$lib/i18n';
   import { release } from '$lib/release';
   import { CITE } from '$lib/cite';
@@ -22,6 +24,11 @@
   onMount(() => {
     const facts = document.getElementById('oc-facts');
     if (facts && !facts.dataset.keep) facts.remove();
+  });
+  // the visit's steps (beacon.ts); the first navigation is the page the site loaded with
+  afterNavigate(() => {
+    startVisit();
+    viewed(page, page.url);
   });
   const languages: Lang[] = ['de', 'fr', 'it', 'en'];
   const licences = {

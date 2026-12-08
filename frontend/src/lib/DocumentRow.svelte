@@ -10,7 +10,7 @@
   // full-text search, the file's best matching pages and how many of its pages match. `q`: the
   // words searched for, marked in the title; `fullText`: read as the full-text search reads them,
   // else as the title search. `from` and `position`: where the list is and the file's place in a
-  // search, added to the links to the original for the daily counts.
+  // search, carried by the links to the original for the visit's steps (beacon.ts).
   let {
     doc,
     lang,
@@ -110,7 +110,7 @@
   // the original through this site, at the address of the listing commune, else of the file's
   // first commune: the same file (sha256) at each address
   let at = $derived(commune ?? doc.communes[0]?.bfs_id);
-  const open = (page?: number) => originalLink(doc.original_url, at, page, from, position);
+  const open = (page?: number) => originalLink(doc.original_url, at, page);
   let named = $derived(commune === undefined || doc.communes.length > 1);
   // the title with the searched words marked
   let titleRuns = $derived(marked(title, findWords(title, q, fullText)));
@@ -164,6 +164,8 @@
       <a
         class="text-primary underline-offset-4 hover:underline"
         href={open(s.first_page)}
+        data-from={from}
+        data-position={position}
         target="_blank"
         rel="nofollow noreferrer">{t.openAt.replace('{n}', fmt(s.first_page, lang))} ↗</a
       >
@@ -176,6 +178,8 @@
           class="segment family-{s.family} absolute inset-y-0 border-r-2 border-white bg-(--family) hover:opacity-70"
           class:unseen={s.partly_unseen}
           href={open(s.first_page)}
+          data-from={from}
+          data-position={position}
           target="_blank"
           rel="nofollow noreferrer"
           tabindex="-1"
@@ -193,6 +197,8 @@
           <a
             class="family-{s.family} inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-0.5 text-xs text-zinc-700 hover:border-zinc-400 hover:text-foreground"
             href={open(s.first_page)}
+            data-from={from}
+            data-position={position}
             target="_blank"
             rel="nofollow noreferrer"
             title={label(lang, 'family', s.family)}
@@ -214,10 +220,12 @@
     {#if doc.original_url}<a
         class="text-link font-medium text-primary underline-offset-4 hover:underline"
         href={open()}
+        data-from={from}
+        data-position={position}
         target="_blank"
         rel="nofollow noreferrer">{t.original} ↗</a
       >{/if}
-    <ReportProblem {lang} entry={doc.sha256} source={originalLink(doc.original_url, at)} />
+    <ReportProblem {lang} entry={doc.sha256} source={open()} />
     {#if doc.run_id}<a
         class="run-link text-muted-foreground hover:text-foreground"
         href={`${href('/ueber-uns', lang)}#run-${encodeURIComponent(doc.run_id)}`}>{t.runLink}</a

@@ -204,8 +204,7 @@
     ]
       .filter(Boolean)
       .join(' · ');
-  const open = (v: FinanceValue) =>
-    `/original/${v.sha256}?commune=${bfs}&page=${v.page}&from=finances`;
+  const open = (v: FinanceValue) => `/original/${v.sha256}?commune=${bfs}&page=${v.page}`;
   const gap = (kind: 'accounts' | 'budget') => {
     const s = statuses.get(`${year}|${kind}`);
     if (s?.status === 'figures') return null;
@@ -307,6 +306,7 @@
                             ? ''
                             : 'text-muted-foreground'}"
                           href={open(v)}
+                          data-from="finances"
                           target="_blank"
                           rel="nofollow noreferrer"
                           title={tip(v)}>{shown(r.base + c.suffix, v)}</a

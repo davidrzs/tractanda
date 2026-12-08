@@ -128,24 +128,16 @@ export function findWords(text: string, q: string, words: boolean): [number, num
   return ranges;
 }
 
-// Where on the site an original is opened from, and for a search result its position: the
-// server counts these per day (server/src/usage.rs), nothing else about the click.
+// Where on the site an original is opened from: the links carry it (and a search result's
+// position) as `data-from` and `data-position` for the visit's steps (beacon.ts).
 export type Origin = 'search' | 'list' | 'finances' | 'ask';
 
 // The original through this site at a commune's address, opened at a page when one is given.
-export function originalLink(
-  url: string | null,
-  commune?: number,
-  page?: number,
-  from?: Origin,
-  position?: number
-) {
+export function originalLink(url: string | null, commune?: number, page?: number) {
   if (!url) return '';
   const query = new URLSearchParams();
   if (commune !== undefined) query.set('commune', String(commune));
   if (page !== undefined) query.set('page', String(page));
-  if (from) query.set('from', from);
-  if (from === 'search' && position) query.set('pos', String(position));
   const search = String(query);
   return search ? `${url}${url.includes('?') ? '&' : '?'}${search}` : url;
 }

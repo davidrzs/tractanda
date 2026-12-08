@@ -21,7 +21,7 @@ DATABASE_PATH=data/opencommune.db STATIC_DIR=frontend/build server/target/releas
 | `BIND` | `127.0.0.1:8000` | listen address |
 | `USAGE_PATH` | `data/logs/usage.sqlite3` | usage statistics (writable, separate file) |
 | `USAGE_ENABLED` | `true` | `false`: count nothing |
-| `USAGE_VISITORS` | `true` | daily visitor estimates |
+| `USAGE_VISITORS` | `true` | daily visitor estimates and the visits' steps (`POST /api/beacon`) |
 | `USAGE_TOKEN` | none | token of the operator's report `GET /api/usage` (at least 32 characters); without it the report answers 404 |
 | `MCP_ALLOWED_HOSTS` | `localhost,127.0.0.1,::1` | `Host` values `/mcp` accepts; add the public domains |
 | `PUBLIC_URL` | `http://` + `BIND` | the site's address in canonical links, the sitemap and `llms.txt` |
@@ -321,14 +321,13 @@ nothing else, as rows by day:
 5. `communes`: `day, bfs_id, requests`: requests of the front end for a commune
    (`/api/communes/{bfs_id}`), from browsers only: each time a commune page opens (its tabs and
    the filters of its document list load without it).
-6. `events`: `day, event, detail, requests`: what people do on the site, from browsers only, with
-   details from fixed values: `entry` (the linking domain and the page template opened),
-   `search` (`titles` or `text`, `hits` or `empty`, `site` when the site's pages asked, else
-   `direct`), `finances` (`tab`, or `overview` for the commune page's preview) and `original`
-   (where the link was followed, from the `from` the front end adds: `search`, `list`,
-   `finances`, `ask`, else `none`; for a search result also its position as `1`, `2-3`, `4-10`
-   or `11+`, from `pos`).
-7. `ask`, when the chatbot is configured: `day, outcome, questions, usd`: questions per outcome
+6. `api_clients`: `day, route, source, client, requests, searches, empty_searches`: requests to the
+   API and to originals by route, `source` (`site` when the site's own pages asked, by their
+   referrer, else `direct`; links to originals send no referrer, so they count as `direct`) and
+   `client` (`browser`, or the name in `bots`).
+7. `sessions`: `day, sessions, steps`: the visits the front end reported (`POST /api/beacon`) and
+   their steps.
+8. `ask`, when the chatbot is configured: `day, outcome, questions, usd`: questions per outcome
    (`answered`, `too_broad`, `used_up`, `budget`, `busy`, `timeout`, `cancelled`, `empty`,
    `no_credit`, `failed`, `cached` for those answered again from what was kept, and `refused:<reason>` for those
    turned away before the model, as `POST /api/ask` names the reasons) and the dollars they cost.
@@ -341,6 +340,33 @@ The chatbot's questions of the last `days` days (default 7, at most 90), newest 
 token of the usage report: `asked_at, lang, question, answer, steps[{tool, args}], outcome,
 prompt_version, model, model_calls, input_tokens, output_tokens, usd, duration_ms`. Nothing that
 identifies the asker is kept. Rows older than 90 days are deleted.
+
+### `GET /api/usage/steps?days=<n>` (operator only)
+
+The visits' steps of the last `days` days (default 7, at most 90), with the token of the usage
+report, in order: `day, session, seq, ms, kind, page, commune, detail`. A visit's steps are kept
+for 90 days; then only their numbers per day, kind and page stay.
+
+### `POST /api/beacon` (the site's front end)
+
+A step of a visit, sent by the front end with `navigator.sendBeacon` as JSON:
+`session` (16 to 64 letters, digits or `-`, drawn at random when the site loads and kept in the
+page's memory only), `seq` (from 0, below 300), `ms` (since the visit began), `kind` and the
+kind's fields:
+
+1. `view`: `page` (a route template without the language, such as `/gemeinden/{id}/finanzen`),
+   `commune` or `canton`; with the first step `referrer` (a linking domain), `lang` and `device`
+   (`mobile` or `desktop`).
+2. `search`: `page`, `commune`, `mode` (`titles` or `text`), `hits` (stored as `0`, `1-9`,
+   `10-99` or `100+`), `filters` (names of the document list's filters, not their values),
+   `results_page`.
+3. `open`: an original opened: `page`, `commune`, `from` (`search`, `list`, `finances`, `ask`),
+   `position` (a search result's place).
+4. `hide`: the tab was left.
+
+Unknown fields or values answer 400 and nothing is stored; 204 otherwise. Nothing is stored for a
+crawler's user agent, with `DNT: 1` or `Sec-GPC: 1`, or while `USAGE_VISITORS` is off. The page
+itself sends nothing when the browser asks not to be tracked.
 
 ### `GET /api/ask/challenge` and `POST /api/ask` (the site's chatbot)
 

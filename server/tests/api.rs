@@ -945,7 +945,7 @@ async fn usage_counts_the_communes_whose_pages_browsers_open() {
 }
 
 #[tokio::test]
-async fn usage_counts_what_people_do_as_fixed_events() {
+async fn usage_counts_the_api_by_source_and_kind_of_client() {
     let f = fixture(true).await;
     let firefox = "Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0";
     let google = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
@@ -954,26 +954,15 @@ async fn usage_counts_what_people_do_as_fixed_events() {
     for (uri, agent, referer) in [
         ("/api/documents?q=Protokoll", firefox, Some(search_page)),
         ("/api/documents?q=nichtsdergleichen", firefox, None),
+        ("/api/documents?q=Protokoll", "python-requests/2.32", None),
         (
-            "/original/aaaa?commune=261&page=3&from=search&pos=2",
+            "/original/aaaa?commune=261&page=3",
             firefox,
-            None,
+            Some(search_page),
         ),
-        ("/original/aaaa?from=finances", firefox, None),
-        ("/original/aaaa", firefox, None),
-        (
-            "/de/gemeinden/261",
-            firefox,
-            Some("https://news.example.ch/artikel?name=Muster"),
-        ),
-        (
-            "/api/communes/261/finances?view=tab",
-            firefox,
-            Some("https://example.test/de/gemeinden/261"),
-        ),
-        // a crawler and an unknown document are not counted
-        ("/original/aaaa?from=list", google, None),
-        ("/original/ffff?from=search&pos=1", firefox, None),
+        ("/original/aaaa", google, None),
+        // pages are counted elsewhere
+        ("/de/gemeinden/261", firefox, None),
     ] {
         let mut request = Request::get(uri)
             .header(header::USER_AGENT, agent)
@@ -985,23 +974,22 @@ async fn usage_counts_what_people_do_as_fixed_events() {
         request.extensions_mut().insert(ConnectInfo(peer));
         send(&f.router, request).await;
     }
-    usage_rows(&f.usage_path, 9).await;
-    let events = usage_counts(
+    usage_rows(&f.usage_path, 6).await;
+    let clients = usage_counts(
         &f.usage_path,
-        "SELECT event || ': ' || detail, requests FROM events ORDER BY 1",
-        7,
+        "SELECT route || ' ' || source || ' ' || client || ' ' || searches || ' ' || \
+         empty_searches, requests FROM api_clients ORDER BY 1",
+        5,
     )
     .await;
     assert_eq!(
-        events,
+        clients,
         [
-            ("entry: news.example.ch /gemeinden/{id}".to_string(), 1),
-            ("finances: tab".to_string(), 1),
-            ("original: finances".to_string(), 1),
-            ("original: none".to_string(), 1),
-            ("original: search 2-3".to_string(), 1),
-            ("search: titles empty direct".to_string(), 1),
-            ("search: titles hits site".to_string(), 1),
+            ("/api/documents direct Python 1 0".to_string(), 1),
+            ("/api/documents direct browser 1 1".to_string(), 1),
+            ("/api/documents site browser 1 0".to_string(), 1),
+            ("/original/{sha256} direct Googlebot 0 0".to_string(), 1),
+            ("/original/{sha256} site browser 0 0".to_string(), 1),
         ]
     );
     let request = Request::get("/api/usage?days=1")
@@ -1010,18 +998,154 @@ async fn usage_counts_what_people_do_as_fixed_events() {
         .unwrap();
     let (_, _, body) = send(&f.router, request).await;
     let report: Value = serde_json::from_slice(&body).unwrap();
-    assert_eq!(report["events"].as_array().unwrap().len(), 7);
-    let dump = format!("{events:?}");
-    for secret in [
-        "Protokoll",
-        "nichtsdergleichen",
-        "aaaa",
-        "261/",
-        "artikel",
-        "Muster",
-    ] {
-        assert!(!dump.contains(secret), "{secret} stored");
+    assert_eq!(report["api_clients"].as_array().unwrap().len(), 5);
+}
+
+/// Send a visit's step as the front end does.
+async fn beacon(router: &Router, step: Value, headers: &[(&str, &str)]) -> StatusCode {
+    let mut request =
+        Request::post("/api/beacon").header(header::CONTENT_TYPE, "text/plain;charset=UTF-8");
+    if !headers.iter().any(|(name, _)| *name == "user-agent") {
+        request = request.header(
+            header::USER_AGENT,
+            "Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0",
+        );
     }
+    for (name, value) in headers {
+        request = request.header(*name, *value);
+    }
+    let request = request.body(Body::from(step.to_string())).unwrap();
+    send(router, request).await.0
+}
+
+#[tokio::test]
+async fn visits_are_stored_as_steps_of_fixed_values() {
+    let f = fixture(true).await;
+    let session = "0f6c2a9e-5d1b-4c3e-9a7f-2b8d4e6f1a3c";
+    let accepted = [
+        json!({"session": session, "seq": 0, "ms": 0, "kind": "view",
+               "page": "/gemeinden/{id}", "commune": 261, "referrer": "www.google.com",
+               "lang": "de", "device": "mobile"}),
+        json!({"session": session, "seq": 1, "ms": 4200, "kind": "search", "page": "/suche",
+               "mode": "text", "hits": 37, "filters": ["year", "canton", "year"]}),
+        json!({"session": session, "seq": 2, "ms": 9000, "kind": "open", "page": "/suche",
+               "from": "search", "position": 3, "commune": 261}),
+        json!({"session": session, "seq": 3, "ms": 60000, "kind": "hide"}),
+        // the site's own pages are no linking site
+        json!({"session": session, "seq": 4, "ms": 61000, "kind": "view", "page": "/",
+               "referrer": "example.test"}),
+    ];
+    for step in accepted {
+        assert_eq!(beacon(&f.router, step, &[]).await, StatusCode::NO_CONTENT);
+    }
+    for step in [
+        json!({"session": session, "seq": 5, "ms": 0, "kind": "view", "page": "/de/suche"}),
+        json!({"session": session, "seq": 5, "ms": 0, "kind": "click"}),
+        json!({"session": session, "seq": 5, "ms": 0, "kind": "search", "mode": "text",
+               "hits": 1, "q": "Protokoll"}),
+        json!({"session": session, "seq": 5, "ms": 0, "kind": "search", "mode": "text",
+               "hits": 1, "filters": ["Protokoll"]}),
+        json!({"session": session, "seq": 5, "ms": 0, "kind": "view",
+               "referrer": "news.example.ch/artikel"}),
+        json!({"session": session, "seq": 5, "ms": 0, "kind": "open", "from": "elsewhere"}),
+        json!({"session": session, "seq": 300, "ms": 0, "kind": "hide"}),
+        json!({"session": "short", "seq": 5, "ms": 0, "kind": "hide"}),
+    ] {
+        assert_eq!(
+            beacon(&f.router, step.clone(), &[]).await,
+            StatusCode::BAD_REQUEST,
+            "{step}"
+        );
+    }
+    // a crawler and a browser that asks not to be tracked are not stored
+    let hide = json!({"session": session, "seq": 9, "ms": 0, "kind": "hide"});
+    for headers in [
+        [("dnt", "1")],
+        [("sec-gpc", "1")],
+        [("user-agent", "Googlebot/2.1")],
+    ] {
+        assert_eq!(
+            beacon(&f.router, hide.clone(), &headers).await,
+            StatusCode::NO_CONTENT
+        );
+    }
+    let rows = usage_counts(
+        &f.usage_path,
+        "SELECT seq || ' ' || kind || ' ' || coalesce(page, '-') || ' ' || \
+         coalesce(commune, '-') || ' ' || coalesce(detail, '-'), 1 FROM steps ORDER BY seq",
+        5,
+    )
+    .await;
+    assert_eq!(
+        rows.into_iter().map(|r| r.0).collect::<Vec<_>>(),
+        [
+            r#"0 view /gemeinden/{id} 261 {"referrer":"www.google.com","lang":"de","device":"mobile"}"#,
+            r#"1 search /suche - {"mode":"text","hits":"10-99","filters":["canton","year"],"results_page":1}"#,
+            r#"2 open /suche 261 {"from":"search","position":3}"#,
+            "3 hide - - -",
+            "4 view / - -",
+        ]
+    );
+    let request = Request::get("/api/usage/steps?days=1")
+        .header(header::AUTHORIZATION, format!("Bearer {USAGE_TOKEN}"))
+        .body(Body::empty())
+        .unwrap();
+    let (status, _, body) = send(&f.router, request).await;
+    assert_eq!(status, StatusCode::OK);
+    let steps: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(steps[1]["detail"]["hits"], "10-99");
+    assert_eq!(steps.as_array().unwrap().len(), 5);
+    let (status, _) = get(&f.router, "/api/usage/steps").await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    let request = Request::get("/api/usage?days=1")
+        .header(header::AUTHORIZATION, format!("Bearer {USAGE_TOKEN}"))
+        .body(Body::empty())
+        .unwrap();
+    let (_, _, body) = send(&f.router, request).await;
+    let report: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(report["sessions"][0]["sessions"], 1);
+    assert_eq!(report["sessions"][0]["steps"], 5);
+}
+
+#[tokio::test]
+async fn steps_past_their_days_become_daily_counts() {
+    let f = fixture(true).await;
+    let pool = SqlitePool::connect_with(SqliteConnectOptions::new().filename(&f.usage_path))
+        .await
+        .unwrap();
+    for (session, seq, kind) in [("a", 0, "view"), ("a", 1, "hide"), ("b", 0, "view")] {
+        sqlx::query(
+            "INSERT INTO steps VALUES (date('now', '-100 days'), ?, ?, 0, ?, '/', NULL, NULL)",
+        )
+        .bind(session)
+        .bind(seq)
+        .bind(kind)
+        .execute(&pool)
+        .await
+        .unwrap();
+    }
+    let step = json!({"session": "0123456789abcdef", "seq": 0, "ms": 0, "kind": "view"});
+    beacon(&f.router, step, &[]).await;
+    let days = usage_counts(
+        &f.usage_path,
+        "SELECT kind || ' ' || page || ' ' || sessions, steps FROM daily_steps ORDER BY 1",
+        3,
+    )
+    .await;
+    assert_eq!(
+        days,
+        [("hide / 1".to_string(), 1), ("view / 2".to_string(), 2)]
+    );
+    let left: Vec<(String,)> = sqlx::query_as("SELECT session FROM steps")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(left, [("0123456789abcdef".to_string(),)]);
+    let sessions: i64 = sqlx::query_scalar("SELECT sessions FROM daily_sessions")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(sessions, 2);
 }
 
 #[tokio::test]
@@ -1057,7 +1181,8 @@ async fn the_usage_report_needs_its_token_and_is_not_counted() {
             "referrers",
             "bots",
             "communes",
-            "events"
+            "api_clients",
+            "sessions"
         ]
     );
     let totals = report["totals"].as_array().unwrap();

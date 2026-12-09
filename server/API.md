@@ -323,10 +323,13 @@ nothing else, as rows by day:
    the filters of its document list load without it).
 6. `api_clients`: `day, route, source, client, requests, searches, empty_searches`: requests to the
    API and to originals by route, `source` (`site` when the site's own pages asked, by their
-   referrer, else `direct`; links to originals send no referrer, so they count as `direct`) and
+   referrer, else `direct`; links to originals ask the browser to send no referrer, so most of them
+   count as `direct`) and
    `client` (`browser`, or the name in `bots`).
-7. `sessions`: `day, sessions, steps`: the visits the front end reported (`POST /api/beacon`) and
-   their steps.
+7. `sessions`: `day, sessions, people, steps`: the visits the front end reported
+   (`POST /api/beacon`), those of them that lasted at least 1.5 seconds or opened an original
+   (`people`; crawlers that run the site's scripts load a page and leave within a second), and
+   their steps. A visit counts on the day it began.
 8. `ask`, when the chatbot is configured: `day, outcome, questions, usd`: questions per outcome
    (`answered`, `too_broad`, `used_up`, `budget`, `busy`, `timeout`, `cancelled`, `empty`,
    `no_credit`, `failed`, `cached` for those answered again from what was kept, and `refused:<reason>` for those

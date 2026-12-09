@@ -67,7 +67,16 @@ CREATE TABLE IF NOT EXISTS steps (
     detail TEXT, PRIMARY KEY (session, seq)
 );
 CREATE INDEX IF NOT EXISTS steps_day ON steps (day);
-CREATE TABLE IF NOT EXISTS daily_sessions (day TEXT PRIMARY KEY, sessions INTEGER NOT NULL);
+-- held only steps older than 90 days, so it was still empty when daily_visits replaced it
+DROP TABLE IF EXISTS daily_sessions;
+CREATE TABLE IF NOT EXISTS daily_visits (
+    day TEXT PRIMARY KEY, sessions INTEGER NOT NULL, people INTEGER NOT NULL
+);
+-- A visit, by its first day. It counts as a person's when it lasted at least 1.5 seconds or opened
+-- an original: crawlers that run the site's scripts load a page and leave within a second.
+DROP VIEW IF EXISTS visits;
+CREATE VIEW visits AS SELECT min(day) AS day, session, count(*) AS steps,
+    max(ms) >= 1500 OR max(kind = 'open') AS person FROM steps GROUP BY session;
 CREATE TABLE IF NOT EXISTS daily_steps (
     day TEXT, kind TEXT, page TEXT, steps INTEGER NOT NULL, sessions INTEGER NOT NULL,
     PRIMARY KEY (day, kind, page)
@@ -83,11 +92,11 @@ const COMMUNES: &str = "SELECT day, bfs_id, requests FROM communes WHERE day >= 
 const API_CLIENTS: &str = "SELECT day, route, source, client, requests, searches, empty_searches \
                            FROM api_clients WHERE day >= date('now', ?) \
                            ORDER BY day, route, source, requests DESC, client";
-const SESSIONS: &str = "SELECT day, max(sessions), max(steps) FROM ( \
-                        SELECT day, count(DISTINCT session) AS sessions, count(*) AS steps \
-                        FROM steps GROUP BY day \
-                        UNION ALL SELECT d.day, d.sessions, (SELECT sum(steps) FROM daily_steps s \
-                        WHERE s.day = d.day) FROM daily_sessions d) \
+const SESSIONS: &str = "SELECT day, max(sessions), max(people), max(steps) FROM ( \
+                        SELECT day, count(*) AS sessions, sum(person) AS people, \
+                        sum(steps) AS steps FROM visits GROUP BY day \
+                        UNION ALL SELECT d.day, d.sessions, d.people, (SELECT sum(steps) \
+                        FROM daily_steps s WHERE s.day = d.day) FROM daily_visits d) \
                         WHERE day >= date('now', ?) GROUP BY day ORDER BY day";
 
 /// How long a visit's steps are kept; after that only their daily counts.
@@ -213,7 +222,7 @@ impl Usage {
             .bind(&since)
             .fetch_all(&self.pool)
             .await?;
-        let sessions: Vec<(String, i64, Option<i64>)> = sqlx::query_as(SESSIONS)
+        let sessions: Vec<(String, i64, i64, Option<i64>)> = sqlx::query_as(SESSIONS)
             .bind(&since)
             .fetch_all(&self.pool)
             .await?;
@@ -239,7 +248,7 @@ impl Usage {
                 "searches": r.5, "empty_searches": r.6,
             })).collect::<Vec<_>>(),
             "sessions": sessions.into_iter().map(|r| json!({
-                "day": r.0, "sessions": r.1, "steps": r.2,
+                "day": r.0, "sessions": r.1, "people": r.2, "steps": r.3,
             })).collect::<Vec<_>>(),
         }))
     }
@@ -847,7 +856,7 @@ async fn write_step(pool: &SqlitePool, step: Step) -> sqlx::Result<()> {
     // the first statement writes, so the transaction holds the write lock from the start
     let kept = format!("-{STEP_DAYS} days");
     for statement in [
-        "INSERT OR IGNORE INTO daily_sessions SELECT day, count(DISTINCT session) FROM steps \
+        "INSERT OR IGNORE INTO daily_visits SELECT day, count(*), sum(person) FROM visits \
          WHERE day < date('now', ?) GROUP BY day",
         "INSERT OR IGNORE INTO daily_steps SELECT day, kind, coalesce(page, ''), count(*), \
          count(DISTINCT session) FROM steps WHERE day < date('now', ?) GROUP BY 1, 2, 3",

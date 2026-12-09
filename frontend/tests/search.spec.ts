@@ -238,6 +238,20 @@ test('a visit reports its steps with fixed values only', async ({ page, context 
   expect(JSON.stringify(steps)).not.toContain('Steuerfuss');
 });
 
+test('a list a link opens already filtered is no search', async ({ page, context }) => {
+  const kinds: unknown[] = [];
+  await context.route('**/api/beacon', async (route) => {
+    kinds.push(JSON.parse(route.request().postData() ?? '{}').kind);
+    await route.fulfill({ status: 204 });
+  });
+  await page.goto('/de/suche?q=Steuerfuss');
+  await expect(page.locator('.result-count')).toHaveText(/^21\s+Ergebnisse/);
+  const box = page.getByLabel('Stichwort oder Frage …');
+  await box.fill('Gemeinderat');
+  await box.press('Enter');
+  await expect.poll(() => kinds).toEqual(['view', 'search']);
+});
+
 test('a browser that asks not to be tracked reports nothing', async ({ browser }) => {
   const context = await browser.newContext({ extraHTTPHeaders: {} });
   await context.addInitScript(() =>

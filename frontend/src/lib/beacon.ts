@@ -92,13 +92,14 @@ export function startVisit() {
 // After each navigation: a page viewed, and a search when the list's words or filters changed.
 export function viewed(state: PageState, url: URL) {
   if (!session) return;
+  // the page the visit began on: a list already filtered there came with the link, not from a search
+  const landing = seq === 0;
   const here = place(state);
   lastPage = here.page as string | undefined;
   lastCommune = here.commune as number | undefined;
   if (url.pathname !== lastPath) {
-    const first = seq === 0;
     let referrer: string | undefined;
-    if (first && document.referrer) {
+    if (landing && document.referrer) {
       try {
         const host = new URL(document.referrer).hostname;
         if (host && host !== location.hostname) referrer = host;
@@ -108,7 +109,7 @@ export function viewed(state: PageState, url: URL) {
     }
     send('view', {
       ...here,
-      ...(first
+      ...(landing
         ? {
             referrer,
             lang: state.params.lang || 'de',
@@ -124,7 +125,7 @@ export function viewed(state: PageState, url: URL) {
   if (!filters || typeof results?.total !== 'number') return;
   const set = FILTERS.filter((key) => key !== 'q' && filters[key]);
   const signature = `${url.pathname}?${state.data.query ?? ''}`;
-  if (!filters.q && !set.length) {
+  if (landing || (!filters.q && !set.length)) {
     lastSearch = signature;
     return;
   }

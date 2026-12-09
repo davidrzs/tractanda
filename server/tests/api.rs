@@ -1104,6 +1104,7 @@ async fn visits_are_stored_as_steps_of_fixed_values() {
     let (_, _, body) = send(&f.router, request).await;
     let report: Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(report["sessions"][0]["sessions"], 1);
+    assert_eq!(report["sessions"][0]["people"], 1); // it opened an original
     assert_eq!(report["sessions"][0]["steps"], 5);
 }
 
@@ -1113,12 +1114,19 @@ async fn steps_past_their_days_become_daily_counts() {
     let pool = SqlitePool::connect_with(SqliteConnectOptions::new().filename(&f.usage_path))
         .await
         .unwrap();
-    for (session, seq, kind) in [("a", 0, "view"), ("a", 1, "hide"), ("b", 0, "view")] {
+    // a stayed two seconds, b left at once as a crawler does
+    for (session, seq, ms, kind) in [
+        ("a", 0, 0, "view"),
+        ("a", 1, 2000, "hide"),
+        ("b", 0, 0, "view"),
+        ("b", 1, 300, "hide"),
+    ] {
         sqlx::query(
-            "INSERT INTO steps VALUES (date('now', '-100 days'), ?, ?, 0, ?, '/', NULL, NULL)",
+            "INSERT INTO steps VALUES (date('now', '-100 days'), ?, ?, ?, ?, '/', NULL, NULL)",
         )
         .bind(session)
         .bind(seq)
+        .bind(ms)
         .bind(kind)
         .execute(&pool)
         .await
@@ -1134,18 +1142,18 @@ async fn steps_past_their_days_become_daily_counts() {
     .await;
     assert_eq!(
         days,
-        [("hide / 1".to_string(), 1), ("view / 2".to_string(), 2)]
+        [("hide / 2".to_string(), 2), ("view / 2".to_string(), 2)]
     );
     let left: Vec<(String,)> = sqlx::query_as("SELECT session FROM steps")
         .fetch_all(&pool)
         .await
         .unwrap();
     assert_eq!(left, [("0123456789abcdef".to_string(),)]);
-    let sessions: i64 = sqlx::query_scalar("SELECT sessions FROM daily_sessions")
+    let visits: (i64, i64) = sqlx::query_as("SELECT sessions, people FROM daily_visits")
         .fetch_one(&pool)
         .await
         .unwrap();
-    assert_eq!(sessions, 2);
+    assert_eq!(visits, (2, 1));
 }
 
 #[tokio::test]

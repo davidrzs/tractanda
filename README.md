@@ -4,7 +4,8 @@ An open archive of the decisions of Swiss municipalities: Gemeindeversammlung, G
 Conseil communal and Consiglio comunale minutes, and other public municipal documents such as
 budgets, accounts and vote results. Documents are collected directly from municipal websites,
 structured with a language model, anonymised, and served as a website, a JSON API and an MCP server
-for AI agents. No API key. Public site: https://www.tractanda.ch.
+for AI agents. No API key. Public site: https://www.tractanda.ch. A project by David Zollikofer
+and Elliott Ash at the [AI & Economics Lab](https://ai-econ-lab.org/) of ETH Zurich.
 
 The project was called OpenCommune until November 2026. The Python package and its command keep
 that name (`opencommune`), and the crawler identifies as `TractandaBot`; robots.txt rules written
@@ -163,5 +164,7 @@ network), `make lint` runs ruff and the configuration checks through pre-commit.
   [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/): free to use for any purpose,
   without conditions. Strictly speaking you need not cite Tractanda, but a citation is highly
   appreciated.
+- The ETH Zurich logo (`frontend/static/eth-logo.png`) is ETH Zurich's trademark and not covered by
+  these licences.
 - Map: boundaries from swisstopo through the
   [swiss-maps](https://github.com/interactivethings/swiss-maps) package (`scripts/build_map.py`).

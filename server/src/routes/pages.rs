@@ -216,6 +216,12 @@ pub async fn home(state: AppState, lang: Lang) -> Result<Response, ApiError> {
         lang.code(),
         escape(w.about)
     ));
+    let lab = json!({
+        "@type": "Organization",
+        "name": "AI & Economics Lab",
+        "url": "https://ai-econ-lab.org/",
+        "parentOrganization": {"@type": "Organization", "name": "ETH Zurich", "url": "https://ethz.ch"},
+    });
     let mut dataset = json!({
             "@context": "https://schema.org",
             "@type": "Dataset",
@@ -226,7 +232,10 @@ pub async fn home(state: AppState, lang: Lang) -> Result<Response, ApiError> {
             "isAccessibleForFree": true,
             "inLanguage": ["de", "fr", "it"],
             "spatialCoverage": {"@type": "Place", "name": "Switzerland"},
-            "creator": {"@type": "Person", "name": "David Zollikofer"},
+            "creator": [
+                {"@type": "Person", "name": "David Zollikofer", "url": "https://www.davidrzs.com/", "affiliation": lab},
+                {"@type": "Person", "name": "Elliott Ash", "url": "https://elliottash.com/", "affiliation": lab},
+            ],
             "sameAs": [SOURCE, DATASET],
             // the open data is published on Hugging Face; the API is closed to crawlers
             "includedInDataCatalog": {

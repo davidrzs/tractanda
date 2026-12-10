@@ -6,6 +6,7 @@
   import { privacy } from '$lib/privacy';
   import Releases from '$lib/Releases.svelte';
   import ReportProblem from '$lib/ReportProblem.svelte';
+  import Team from '$lib/Team.svelte';
   import {
     codeClass,
     columnClass,
@@ -23,7 +24,6 @@
   let lang = $derived((page.params.lang || 'de') as Lang);
   let t = $derived(about[lang]);
   let { data } = $props();
-  const name = 'David Zollikofer';
 </script>
 
 <svelte:head>
@@ -128,10 +128,11 @@
 
     <section class={sectionClass}>
       <h2 class={h2Class}>{t.teamTitle}</h2>
-      <p class={pClass}>
-        {t.team.split(name)[0]}<a class={linkClass} href="https://www.davidrzs.com/">{name}</a
-        >{t.team.split(name)[1]}
-      </p>
+      <!-- ETH's file keeps the logo's clear space; the negative margin lines the letters up with the text -->
+      <a class="eth-logo mt-1 block w-fit" href="https://ethz.ch/"
+        ><img src="/eth-logo.png" alt="ETH Zürich" width="150" height="55" class="-ml-[18px]" /></a
+      >
+      <p class={pClass}><Team text={t.team} class={linkClass} /></p>
       <p class={pClass}>{t.contact}</p>
       <p class="mt-4 text-sm">
         <ReportProblem

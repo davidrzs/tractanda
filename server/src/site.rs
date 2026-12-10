@@ -18,7 +18,7 @@ use crate::usage::{Hit, bot_name};
 
 /// How to cite Tractanda: `llms.txt` and the MCP instructions give it, as do the site
 /// (`frontend/src/lib/cite.ts`) and `CITATION.cff`.
-pub const CITATION: &str = "Zollikofer, D. (2026). Tractanda: An open archive of documents published by Swiss municipalities [Data set]. https://www.tractanda.ch";
+pub const CITATION: &str = "Zollikofer, D., & Ash, E. (2026). Tractanda: An open archive of documents published by Swiss municipalities [Data set]. https://www.tractanda.ch";
 
 /// The site's languages; the first is the default.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

@@ -5,6 +5,12 @@ title: "Tractanda: An open archive of documents published by Swiss municipalitie
 authors:
   - family-names: Zollikofer
     given-names: David
+    affiliation: "AI & Economics Lab, ETH Zurich"
+    website: "https://www.davidrzs.com"
+  - family-names: Ash
+    given-names: Elliott
+    affiliation: "AI & Economics Lab, ETH Zurich"
+    website: "https://elliottash.com"
 date-released: 2026-11-17
 url: "https://www.tractanda.ch"
 repository-code: "https://github.com/davidrzs/tractanda"

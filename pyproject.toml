@@ -3,7 +3,7 @@ name = "opencommune"
 version = "0.1.0"
 description = "Tractanda: crawler and database build for an open archive of Swiss municipal documents"
 readme = "README.md"
-authors = [{ name = "David Zollikofer" }]
+authors = [{ name = "David Zollikofer" }, { name = "Elliott Ash" }]
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"

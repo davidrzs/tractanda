@@ -1,3 +1,10 @@
+// the people and the lab behind Tractanda and their pages; each language's `team` sentence names them
+export const teamLinks: Record<string, string> = {
+  'David Zollikofer': 'https://www.davidrzs.com/',
+  'Elliott Ash': 'https://elliottash.com/',
+  'AI & Economics Lab': 'https://ai-econ-lab.org/'
+};
+
 export const about = {
   de: {
     title: 'Über Tractanda',
@@ -19,7 +26,7 @@ export const about = {
     limits:
       'Tractanda ist im Aufbau. Eine Gemeinde zählt zum Archiv, sobald mindestens ein Dokument vorliegt. Umfang und Zeiträume unterscheiden sich entsprechend. Fehlende Dokumente bedeuten nicht, dass es keine entsprechenden Sitzungen oder Entscheidungen gab. Vergleiche müssen diese Lücken berücksichtigen.',
     teamTitle: 'Wer steht dahinter?',
-    team: 'Tractanda ist ein Projekt von David Zollikofer.',
+    team: 'Tractanda ist ein Projekt von David Zollikofer und Elliott Ash am AI & Economics Lab der ETH Zürich.',
     contact:
       'Fragen, Hinweise auf fehlende Quellen, Korrekturen oder Anliegen zu Personendaten nehmen wir per E-Mail entgegen. Wir freuen uns auch über den Austausch mit Forschenden, Medienschaffenden und Gemeinden.',
     email: 'David eine E-Mail schreiben',
@@ -72,7 +79,7 @@ export const about = {
     limits:
       'Tractanda est en cours de développement. Une commune est comptée dans les archives dès qu’au moins un document est disponible. Le nombre de documents et les périodes couvertes varient donc. L’absence de documents ne signifie pas qu’aucune séance ou décision n’a eu lieu. Toute comparaison doit tenir compte de ces lacunes.',
     teamTitle: 'Qui porte le projet ?',
-    team: 'Tractanda est un projet de David Zollikofer.',
+    team: 'Tractanda est un projet de David Zollikofer et Elliott Ash à l’AI & Economics Lab de l’ETH Zurich.',
     contact:
       'Vous pouvez nous écrire pour poser une question, signaler une source manquante, demander une correction ou nous faire part d’un problème concernant des données personnelles. Nous souhaitons aussi échanger avec les milieux de la recherche, les journalistes et les communes.',
     email: 'Écrire un e-mail à David',
@@ -125,7 +132,7 @@ export const about = {
     limits:
       'Tractanda è in fase di sviluppo. Un comune viene conteggiato nell’archivio non appena è disponibile almeno un documento. La quantità di documenti e i periodi coperti variano quindi. L’assenza di documenti non significa che non si siano tenute sedute o prese decisioni. I confronti devono tenere conto di queste lacune.',
     teamTitle: 'Chi c’è dietro il progetto?',
-    team: 'Tractanda è un progetto di David Zollikofer.',
+    team: 'Tractanda è un progetto di David Zollikofer ed Elliott Ash all’AI & Economics Lab dell’ETH di Zurigo.',
     contact:
       'Potete scriverci per domande, segnalazioni di fonti mancanti, correzioni o questioni relative ai dati personali. Ci interessa anche il confronto con ricercatori, giornalisti e comuni.',
     email: 'Scrivi un’e-mail a David',
@@ -178,7 +185,7 @@ export const about = {
     limits:
       'Tractanda is a work in progress. A municipality counts as part of the archive as soon as at least one document is available. Coverage and time periods vary accordingly. Missing documents do not mean that there were no corresponding meetings or decisions. Comparisons must take these gaps into account.',
     teamTitle: 'Who is behind it?',
-    team: 'Tractanda is a project by David Zollikofer.',
+    team: 'Tractanda is a project by David Zollikofer and Elliott Ash at the AI & Economics Lab of ETH Zurich.',
     contact:
       'Questions, pointers to missing sources, corrections or concerns about personal data can be sent to us by e-mail. We also welcome exchange with researchers, journalists and municipalities.',
     email: 'Send David an e-mail',

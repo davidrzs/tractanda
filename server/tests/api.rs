@@ -1742,6 +1742,7 @@ async fn start_about_privacy_and_search_pages() {
     let f = fixture(false).await;
     let (_, _, html) = page(&f.router, "/it").await;
     assert!(html.contains("\"@type\":\"Dataset\""));
+    assert!(html.contains("{\"@type\":\"Person\",\"name\":\"Elliott Ash\",\"url\":\"https://elliottash.com/\",\"affiliation\":{\"@type\":\"Organization\",\"name\":\"AI & Economics Lab\",\"url\":\"https://ai-econ-lab.org/\",\"parentOrganization\":{\"@type\":\"Organization\",\"name\":\"ETH Zurich\",\"url\":\"https://ethz.ch\"}}}"));
     assert!(html.contains("5 documenti da 2 comuni"));
     assert!(html.contains("Sono classificati automaticamente"));
     assert!(html.contains("<a href=\"/it/gemeinden/261\">Zürich (ZH)</a>"));

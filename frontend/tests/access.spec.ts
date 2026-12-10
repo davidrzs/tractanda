@@ -53,7 +53,13 @@ test('coverage counts, hatching, map captions and empty commune pages', async ({
 test('about page keeps language, explains limits and offers email contact', async ({ page }) => {
   await page.goto('/de/ueber-uns');
   await expect(page.locator('h1')).toHaveText('Über Tractanda');
-  await expect(page.locator('.about-page')).toContainText('ein Projekt von David Zollikofer');
+  await expect(page.locator('.about-page')).toContainText(
+    'ein Projekt von David Zollikofer und Elliott Ash am AI & Economics Lab der ETH Zürich'
+  );
+  await expect(page.locator('.about-page a[href="https://elliottash.com/"]')).toHaveText(
+    'Elliott Ash'
+  );
+  await expect(page.locator('.about-page .eth-logo img')).toHaveAttribute('alt', 'ETH Zürich');
   await expect(page.locator('#klassifikation')).toContainText(
     'Wie die Dokumente eingeordnet werden'
   );

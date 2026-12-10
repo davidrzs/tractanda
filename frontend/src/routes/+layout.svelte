@@ -4,6 +4,7 @@
   import { about } from '$lib/about';
   import { privacy } from '$lib/privacy';
   import ReportProblem from '$lib/ReportProblem.svelte';
+  import Team from '$lib/Team.svelte';
   import Brand from '$lib/components/Brand.svelte';
   import { page } from '$app/state';
   import { onMount } from 'svelte';
@@ -98,6 +99,10 @@
           >{l.toUpperCase()}</a
         >{/each}
     </div>
+    <!-- wide screens only: on narrower ones the footer carries it; the negative margin takes the logo's clear space to the edge -->
+    <a class="eth-logo -mr-[13px] hidden shrink-0 lg:block" href="https://ethz.ch/"
+      ><img src="/eth-logo.png" alt="ETH Zürich" width="110" height="40" /></a
+    >
   </div>
 </header>
 <main id="main" class="min-h-[60vh]">{@render children()}</main>
@@ -111,12 +116,12 @@
         Die Schweiz. Gemeinde für Gemeinde.<br />La Suisse. Commune par commune.<br />La Svizzera.
         Comune per comune.
       </p>
+      <!-- ETH's file keeps the logo's clear space; the negative margin lines the letters up with the text -->
+      <a class="eth-logo block w-fit" href="https://ethz.ch/"
+        ><img src="/eth-logo.png" alt="ETH Zürich" width="150" height="55" class="-ml-[18px]" /></a
+      >
       <p class="maintainer">
-        {t.maintainedBy}
-        <a
-          class="underline underline-offset-4 hover:text-foreground"
-          href="https://www.davidrzs.com/">David Zollikofer</a
-        >
+        <Team text={about[lang].team} class="underline underline-offset-4 hover:text-foreground" />
       </p>
       <p class="cite-line">{t.citeAs} {CITE.lead} <i>{CITE.title}</i> {CITE.tail}</p>
       <p>{t.disclaimer}</p>

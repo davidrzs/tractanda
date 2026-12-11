@@ -226,6 +226,7 @@ async fn build(with_usage: bool, indexing: bool, index_communes: bool, fulltext:
     db::check_tables(&pool).await.unwrap();
     let state = AppState {
         db: pool,
+        documents: Default::default(),
         fulltext,
         usage,
         site: Site::new(
@@ -2774,6 +2775,7 @@ INSERT INTO commune_briefs VALUES (
     .unwrap();
     let state = AppState {
         db: db::open_read_only(&database, None).await.unwrap(),
+        documents: Default::default(),
         fulltext: false,
         usage: None,
         site: Site::new("https://example.test", false, false, &static_dir),
@@ -2874,4 +2876,60 @@ async fn a_commune_has_an_atom_feed_without_raw_urls() {
     assert!(html.contains(
         "type=\"application/atom+xml\" title=\"Zürich: Protokolle, Budgets und Finanzen der Gemeinde — Tractanda\" href=\"https://example.test/de/gemeinden/261/feed.xml\""
     ));
+}
+
+#[tokio::test]
+async fn cached_document_search_matches_uncached_across_limits_offsets_and_facets() {
+    let database = temp_path("documents-cache.db");
+    create(&database, &[SERVING, ROWS]).await;
+    let pool = db::open_read_only(&database, None).await.unwrap();
+    let cache = db::documents::Cache::default();
+    let base = "https://example.test";
+    cache.warm(&pool, base).await.unwrap();
+
+    let cases = [
+        db::documents::Search::default(),
+        db::documents::Search {
+            limit: 0,
+            ..Default::default()
+        },
+        db::documents::Search {
+            limit: 1,
+            ..Default::default()
+        },
+        db::documents::Search {
+            offset: 1,
+            limit: 2,
+            ..Default::default()
+        },
+        db::documents::Search {
+            year: Some(2025),
+            ..Default::default()
+        },
+        db::documents::Search {
+            section: Some("minutes".into()),
+            ..Default::default()
+        },
+        db::documents::Search {
+            body: Some("parliament".into()),
+            ..Default::default()
+        },
+        db::documents::Search {
+            year: Some(2025),
+            section: Some("minutes".into()),
+            ..Default::default()
+        },
+    ];
+    for s in &cases {
+        let uncached = serde_json::to_value(db::documents::search(&pool, s, base).await.unwrap())
+            .unwrap();
+        let cached = serde_json::to_value(
+            db::documents::search_cached(&pool, Some(&cache), s, base)
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(cached, uncached);
+    }
+    let _ = std::fs::remove_file(&database);
 }

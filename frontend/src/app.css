@@ -73,3 +73,28 @@
     font-feature-settings: 'cv11', 'ss01';
   }
 }
+
+/* Delayed slightly so instant navigations never flash, while slow loads show immediate feedback. */
+@keyframes nav-progress {
+  0% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(0.85);
+  }
+}
+
+.nav-progress {
+  transform-origin: left center;
+  opacity: 0;
+  animation: nav-progress 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) 120ms forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-progress {
+    animation: none;
+    opacity: 1;
+  }
+}

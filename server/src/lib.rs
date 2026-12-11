@@ -33,6 +33,8 @@ use crate::usage::Usage;
 pub struct AppState {
     /// The serving database, read-only.
     pub db: SqlitePool,
+    /// Cached unfiltered baseline for `GET /api/documents`.
+    pub documents: db::documents::Cache,
     /// Whether every connection of `db` has the full-text index attached (schema `fulltext`).
     pub fulltext: bool,
     /// Usage statistics, when enabled.

@@ -62,6 +62,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     .with_former_hosts(&config.former_hosts);
     let mut state = AppState {
         db,
+        documents: db::documents::Cache::default(),
         fulltext: fulltext.is_some(),
         usage,
         site,
@@ -77,6 +78,16 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
             Err(error) => tracing::warn!(%error, "the chatbot is off: it did not start"),
         }
     }
+    // Warm the unfiltered `/api/documents` baseline in the background so opening `/suche` is
+    // instant from the very first visitor.
+    let warm_db = state.db.clone();
+    let warm_cache = state.documents.clone();
+    let warm_base = state.site.public_url.clone();
+    tokio::spawn(async move {
+        if let Err(error) = warm_cache.warm(&warm_db, &warm_base).await {
+            tracing::warn!(%error, "documents cache warmup failed");
+        }
+    });
     let router = app(state, &config.static_dir, &config.mcp_allowed_hosts);
     let listener = TcpListener::bind(config.bind).await?;
     tracing::info!(

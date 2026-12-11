@@ -2,10 +2,12 @@
 //! lives.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use rmcp::schemars::JsonSchema;
 use serde::Deserialize;
 use sqlx::{Decode, QueryBuilder, Sqlite, SqlitePool, Type};
+use tokio::sync::OnceCell;
 
 use super::contains_pattern;
 use crate::models::{
@@ -107,6 +109,55 @@ impl Search {
         .any(|v| text(v).is_some());
         self.offset == 0 && (text_set || self.commune.is_some() || self.year.is_some())
     }
+
+    /// Whether any filter is set, ignoring the one `excluded` counts itself.
+    fn has_filters_except(&self, excluded: Option<Facet>) -> bool {
+        let own = |facet| excluded == Some(facet);
+        self.commune.is_some()
+            || text(&self.family).is_some()
+            || text(&self.first_family).is_some()
+            || text(&self.q).is_some()
+            || (!own(Facet::Sections) && text(&self.section).is_some())
+            || (!own(Facet::Bodies) && text(&self.body).is_some())
+            || (!own(Facet::Years) && self.year.is_some())
+    }
+}
+
+/// Cached unfiltered baseline for the read-only serving database: total count, facets and the
+/// default first page (`offset = 0`, `limit = DEFAULT_LIMIT`). Computed once and reused so opening
+/// `/suche` and single-facet queries do not scan the whole archive on every request.
+#[derive(Clone, Default)]
+pub struct Cache(Arc<OnceCell<Unfiltered>>);
+
+struct Unfiltered {
+    total: i64,
+    facets: Facets,
+    first_page: Vec<Document>,
+}
+
+impl Cache {
+    /// Pre-computes the unfiltered baseline so the first request hits the cache.
+    pub async fn warm(&self, pool: &SqlitePool, base: &str) -> sqlx::Result<()> {
+        self.get_or_init(pool, base).await.map(|_| ())
+    }
+
+    fn get(&self) -> Option<&Unfiltered> {
+        self.0.get()
+    }
+
+    async fn get_or_init(&self, pool: &SqlitePool, base: &str) -> sqlx::Result<&Unfiltered> {
+        self.0
+            .get_or_try_init(|| async {
+                let s = Search::default();
+                let page = search_uncached(pool, None, &s, base).await?;
+                Ok(Unfiltered {
+                    total: page.total,
+                    facets: page.facets,
+                    first_page: page.items,
+                })
+            })
+            .await
+    }
 }
 
 /// A text parameter that is set: present and not blank.
@@ -197,6 +248,19 @@ async fn facet<T>(pool: &SqlitePool, s: &Search, counted: Facet) -> sqlx::Result
 where
     T: for<'r> Decode<'r, Sqlite> + Type<Sqlite> + Send + Unpin,
 {
+    // Every section references a document (FK), so an unfiltered section facet can scan the
+    // covering `sections_type` index directly without joining `documents` or sorting a temp table.
+    if counted == Facet::Sections && !s.has_filters_except(Some(Facet::Sections)) {
+        let rows: Vec<(Option<T>, i64)> = sqlx::query_as(
+            "SELECT s.type, count(DISTINCT s.sha256) FROM sections s GROUP BY s.type ORDER BY s.type",
+        )
+        .fetch_all(pool)
+        .await?;
+        return Ok(rows
+            .into_iter()
+            .map(|(value, count)| Count { value, count })
+            .collect());
+    }
     let (select, group) = counted.sql();
     let mut qb = QueryBuilder::new(select);
     push_filters(&mut qb, s, Some(counted));
@@ -208,18 +272,7 @@ where
         .collect())
 }
 
-/// `GET /api/documents`: one page of the documents that match, newest first, and the facets.
-/// The offset and limit are checked (`Search::check`); links start with `base`, the site's public
-/// address.
-pub async fn search(pool: &SqlitePool, s: &Search, base: &str) -> sqlx::Result<DocumentPage> {
-    let facets = Facets {
-        years: facet(pool, s, Facet::Years).await?,
-        sections: facet(pool, s, Facet::Sections).await?,
-        bodies: facet(pool, s, Facet::Bodies).await?,
-    };
-    let mut qb = QueryBuilder::new("SELECT count(*) FROM documents d WHERE 1");
-    push_filters(&mut qb, s, None);
-    let total: i64 = qb.build_query_scalar().fetch_one(pool).await?;
+async fn page_items(pool: &SqlitePool, s: &Search, base: &str) -> sqlx::Result<Vec<Document>> {
     let mut qb = QueryBuilder::new(DOCUMENT_SELECT);
     qb.push(" WHERE 1");
     push_filters(&mut qb, s, None);
@@ -231,13 +284,90 @@ pub async fn search(pool: &SqlitePool, s: &Search, base: &str) -> sqlx::Result<D
     .push(" OFFSET ")
     .push_bind(s.offset);
     let rows: Vec<DocumentRow> = qb.build_query_as().fetch_all(pool).await?;
+    complete(pool, rows, base).await
+}
+
+async fn search_uncached(
+    pool: &SqlitePool,
+    cached: Option<&Unfiltered>,
+    s: &Search,
+    base: &str,
+) -> sqlx::Result<DocumentPage> {
+    let years = async {
+        if let Some(u) = cached.filter(|_| !s.has_filters_except(Some(Facet::Years))) {
+            Ok(u.facets.years.clone())
+        } else {
+            facet(pool, s, Facet::Years).await
+        }
+    };
+    let sections = async {
+        if let Some(u) = cached.filter(|_| !s.has_filters_except(Some(Facet::Sections))) {
+            Ok(u.facets.sections.clone())
+        } else {
+            facet(pool, s, Facet::Sections).await
+        }
+    };
+    let bodies = async {
+        if let Some(u) = cached.filter(|_| !s.has_filters_except(Some(Facet::Bodies))) {
+            Ok(u.facets.bodies.clone())
+        } else {
+            facet(pool, s, Facet::Bodies).await
+        }
+    };
+    let total = async {
+        let mut qb = QueryBuilder::new("SELECT count(*) FROM documents d WHERE 1");
+        push_filters(&mut qb, s, None);
+        qb.build_query_scalar::<i64>().fetch_one(pool).await
+    };
+    let items = page_items(pool, s, base);
+    let (years, sections, bodies, total, items) =
+        tokio::try_join!(years, sections, bodies, total, items)?;
     Ok(DocumentPage {
         total,
         offset: s.offset,
         limit: s.limit,
-        facets,
-        items: complete(pool, rows, base).await?,
+        facets: Facets {
+            years,
+            sections,
+            bodies,
+        },
+        items,
     })
+}
+
+/// `GET /api/documents`: one page of the documents that match, newest first, and the facets.
+/// The offset and limit are checked (`Search::check`); links start with `base`, the site's public
+/// address.
+pub async fn search(pool: &SqlitePool, s: &Search, base: &str) -> sqlx::Result<DocumentPage> {
+    search_cached(pool, None, s, base).await
+}
+
+/// `search` backed by `cache` for the read-only serving database's unfiltered baseline.
+pub async fn search_cached(
+    pool: &SqlitePool,
+    cache: Option<&Cache>,
+    s: &Search,
+    base: &str,
+) -> sqlx::Result<DocumentPage> {
+    if !s.has_filters_except(None)
+        && let Some(cache) = cache
+    {
+        let unfiltered = cache.get_or_init(pool, base).await?;
+        let items = if s.offset == 0 && s.limit <= DEFAULT_LIMIT {
+            let n = (s.limit as usize).min(unfiltered.first_page.len());
+            unfiltered.first_page[..n].to_vec()
+        } else {
+            page_items(pool, s, base).await?
+        };
+        return Ok(DocumentPage {
+            total: unfiltered.total,
+            offset: s.offset,
+            limit: s.limit,
+            facets: unfiltered.facets.clone(),
+            items,
+        });
+    }
+    search_uncached(pool, cache.and_then(Cache::get), s, base).await
 }
 
 /// `GET /api/documents/{sha256}`: one document with its run; links start with `base`.

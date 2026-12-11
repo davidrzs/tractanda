@@ -19,7 +19,13 @@ pub async fn list(
     Query(search): Query<Search>,
 ) -> Result<Response, ApiError> {
     search.check().map_err(ApiError::invalid)?;
-    let page = documents::search(&state.db, &search, &state.site.public_url).await?;
+    let page = documents::search_cached(
+        &state.db,
+        Some(&state.documents),
+        &search,
+        &state.site.public_url,
+    )
+    .await?;
     let total = page.total;
     let mut response = Json(page).into_response();
     if search.is_search() {

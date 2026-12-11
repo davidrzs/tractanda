@@ -274,9 +274,14 @@ impl Archive {
             self.count("search_documents", started, 400, None);
             return Ok(refused("search_documents", &reason));
         }
-        let page = documents::search(&self.state.db, &search, &self.state.site.public_url)
-            .await
-            .map_err(internal)?;
+        let page = documents::search_cached(
+            &self.state.db,
+            Some(&self.state.documents),
+            &search,
+            &self.state.site.public_url,
+        )
+        .await
+        .map_err(internal)?;
         let total = search.is_search().then_some(page.total);
         self.count("search_documents", started, 200, total);
         Ok(self

@@ -6,7 +6,7 @@
   import ReportProblem from '$lib/ReportProblem.svelte';
   import Team from '$lib/Team.svelte';
   import Brand from '$lib/components/Brand.svelte';
-  import { page } from '$app/state';
+  import { navigating, page } from '$app/state';
   import { onMount } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import { startVisit, viewed } from '$lib/beacon';
@@ -55,6 +55,10 @@
   ]);
 </script>
 
+{#if navigating.to}<div
+    class="nav-progress pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 bg-primary"
+    aria-hidden="true"
+  ></div>{/if}
 <a
   class="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:shadow"
   href="#main">{t.skip}</a
@@ -112,7 +116,9 @@
     </div>
   </div>
 </header>
-<main id="main" class="min-h-[60vh]">{@render children()}</main>
+<main id="main" class="min-h-[60vh]" aria-busy={navigating.to ? 'true' : undefined}>
+  {@render children()}
+</main>
 <footer class="site-footer mt-16 border-t border-border">
   <div
     class="mx-auto grid max-w-7xl gap-8 px-4 py-10 text-sm text-muted-foreground sm:grid-cols-2 sm:px-6"

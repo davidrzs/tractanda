@@ -94,6 +94,7 @@ async fn fixture(turns: Vec<MockTurn>, change: impl FnOnce(&mut Settings)) -> Fi
     let ask_path = temp_path("ask.sqlite3");
     let mut state = AppState {
         db: db::open_read_only(&database, None).await.unwrap(),
+        documents: Default::default(),
         fulltext: false,
         usage: Some(
             Usage::open(&usage_path, true)

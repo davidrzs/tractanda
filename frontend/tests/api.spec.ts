@@ -49,7 +49,11 @@ test('API page: MCP snippet and a self-hosted reference that sends requests only
   );
   await page.keyboard.press('Escape');
 
-  // leaving the page: Scalar's styles do not change the site's own tokens
+  // leaving the page via Search documents and Municipalities: Scalar's styles do not change the
+  // site's own tokens
+  await page.getByRole('link', { name: 'Dokumente suchen', exact: true }).click();
+  await expect(page).toHaveURL(/\/de\/suche$/);
+  await expect(page.locator('.document-row').first()).toBeVisible();
   await page.getByRole('link', { name: 'Gemeinden', exact: true }).click();
   await expect(page.locator('.coverage-count')).toBeVisible();
   const tokens = await page.evaluate(() => {

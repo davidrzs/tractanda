@@ -189,7 +189,7 @@ pub struct FinanceValue {
 }
 
 /// A commune named by a document or a page.
-#[derive(FromRow, Serialize, JsonSchema)]
+#[derive(Clone, FromRow, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct CommuneRef {
     pub bfs_id: i64,
@@ -228,7 +228,7 @@ pub struct DocumentRow {
     pub personal_data: bool,
 }
 
-#[derive(FromRow, Serialize, JsonSchema)]
+#[derive(Clone, FromRow, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct Section {
     #[serde(skip)]
@@ -243,7 +243,7 @@ pub struct Section {
 }
 
 /// A document in `GET /api/documents` and the MCP tools.
-#[derive(Serialize, JsonSchema)]
+#[derive(Clone, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct Document {
     pub sha256: String,
@@ -313,14 +313,14 @@ pub struct DocumentDetail {
 }
 
 /// How many documents have a value.
-#[derive(Serialize, JsonSchema)]
+#[derive(Clone, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars", rename = "Count_{T}")]
 pub struct Count<T> {
     pub value: Option<T>,
     pub count: i64,
 }
 
-#[derive(Serialize, JsonSchema)]
+#[derive(Clone, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct Facets {
     pub years: Vec<Count<i64>>,
@@ -329,7 +329,7 @@ pub struct Facets {
 }
 
 /// `GET /api/documents` and the MCP tool `search_documents`.
-#[derive(Serialize, JsonSchema)]
+#[derive(Clone, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct DocumentPage {
     pub total: i64,

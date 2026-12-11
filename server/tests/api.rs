@@ -1886,12 +1886,14 @@ async fn openapi_describes_every_route_and_the_fields_the_api_sends() {
     assert_eq!(spec["openapi"], "3.1.0");
     // every /api and /original route of the router, and nothing else
     let mut routes: Vec<&str> = include_str!("../src/routes/mod.rs")
-        .split(".route(\"")
+        .split(".route(")
         .skip(1)
-        .filter_map(|rest| rest.split('"').next())
+        .filter_map(|rest| rest.trim_start().strip_prefix('"')?.split('"').next())
         .filter(|p| (p.starts_with("/api/") && *p != "/api/{*rest}") || p.starts_with("/original/"))
-        // the operator's reports and the chatbot of the site's own page: not the public API
-        .filter(|p| !p.starts_with("/api/usage") && !p.starts_with("/api/ask"))
+        // the operator's reports, visit beacon and chatbot of the site's own page: not the public API
+        .filter(|p| {
+            !p.starts_with("/api/usage") && !p.starts_with("/api/ask") && *p != "/api/beacon"
+        })
         .collect();
     routes.sort();
     let mut described = keys(&spec["paths"]);

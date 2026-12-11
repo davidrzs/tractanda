@@ -14,8 +14,8 @@ use crate::AppState;
 use crate::db::documents::Search;
 use crate::db::fulltext::{PageRange, TextSearch};
 use crate::models::{
-    Commune, CommuneDetail, DocumentDetail, DocumentPage, DocumentPages, Finances, RegisterEntry,
-    Releases, Run, TextPage,
+    CantonFinances, Commune, CommuneDetail, DocumentDetail, DocumentPage, DocumentPages, Finances,
+    RegisterEntry, Releases, Run, TextPage,
 };
 
 /// `GET /api/openapi.json`.
@@ -39,6 +39,11 @@ pub fn build(public_url: &str) -> Value {
         "The file's SHA-256, from a document list.",
     );
     let bfs_id = path_parameter("bfs_id", "integer", "The commune's BFS number.");
+    let canton_code = path_parameter(
+        "code",
+        "string",
+        "Two-letter Swiss canton code (e.g. ZH, BE, VD).",
+    );
 
     let paths = json!({
         "/api/communes": {"get": operation(
@@ -58,6 +63,13 @@ pub fn build(public_url: &str) -> Value {
              key, copied as printed with their document and page by a language-model agent and \
              checked by a program; no person has checked them. Empty for a commune without them.",
             vec![bfs_id], ok::<Finances>(&mut out, "The figures."), &[404],
+        )},
+        "/api/cantons/{code}/finances": {"get": operation(
+            "getCantonFinances", "Communes",
+            "Latest extracted tax rate and accounts result per commune of one canton, with the \
+             canton's median tax rate (omitted in cantons with separate school municipalities); \
+             machine-extracted and not checked by hand.",
+            vec![canton_code], ok::<CantonFinances>(&mut out, "The canton's headline figures."), &[404],
         )},
         "/api/register": {"get": operation(
             "listRegister", "Communes",

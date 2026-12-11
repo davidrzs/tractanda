@@ -70,9 +70,20 @@
   <div
     class="mx-auto flex max-w-7xl flex-wrap items-center gap-x-8 gap-y-1 px-4 py-3 sm:h-16 sm:flex-nowrap sm:px-6 sm:py-0"
   >
-    <a class="brand text-lg text-foreground" href={href('/', lang)} aria-label="Tractanda"
-      ><Brand /></a
-    >
+    <!-- the name with ETH beside it as the affiliation; ETH on wide screens only, on narrower ones
+         the footer carries it. The logo's file keeps its clear space: the negative margin lines its
+         letters up 16px from the rule. -->
+    <div class="flex shrink-0 items-center gap-4">
+      <!-- both as flex boxes: no line box, so the name's capitals and ETH's letters share the
+           middle of the row (an inline image sits on the baseline, 3px low) -->
+      <a class="brand flex text-lg text-foreground" href={href('/', lang)} aria-label="Tractanda"
+        ><Brand /></a
+      >
+      <span class="hidden h-6 w-px bg-border lg:block" aria-hidden="true"></span>
+      <a class="eth-logo -ml-[13px] hidden shrink-0 lg:flex" href="https://ethz.ch/"
+        ><img src="/eth-logo.png" alt="ETH Zürich" width="110" height="40" /></a
+      >
+    </div>
     <nav
       class="order-last -mx-2 flex w-full min-w-0 items-center gap-1 sm:order-none sm:mx-0 sm:w-auto sm:flex-1 sm:gap-4"
       aria-label={t.archive}
@@ -99,10 +110,6 @@
           >{l.toUpperCase()}</a
         >{/each}
     </div>
-    <!-- wide screens only: on narrower ones the footer carries it; the negative margin takes the logo's clear space to the edge -->
-    <a class="eth-logo -mr-[13px] hidden shrink-0 lg:block" href="https://ethz.ch/"
-      ><img src="/eth-logo.png" alt="ETH Zürich" width="110" height="40" /></a
-    >
   </div>
 </header>
 <main id="main" class="min-h-[60vh]">{@render children()}</main>

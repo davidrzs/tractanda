@@ -120,6 +120,33 @@ pub struct Finances {
     pub values: Vec<FinanceValue>,
 }
 
+/// `GET /api/cantons/{code}/finances`: latest extracted tax rate and accounts result per commune
+/// of one canton, with the canton's median tax rate (omitted in cantons with separate school
+/// municipalities such as ZH and TG). No person has checked them.
+#[derive(Serialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct CantonFinances {
+    pub canton: String,
+    /// Median of the latest tax rate across the canton's communes that have one; null in cantons
+    /// with separate school municipalities (ZH, TG).
+    pub tax_rate_median: Option<f64>,
+    /// Communes of the canton that have at least a plausible tax rate or an accounts result, by name.
+    pub communes: Vec<CantonCommuneFinance>,
+}
+
+/// Latest extracted financial headline figures of one commune inside a canton overview.
+#[derive(Serialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct CantonCommuneFinance {
+    pub bfs_id: i64,
+    pub name: String,
+    pub documents: i64,
+    pub tax_rate: Option<f64>,
+    pub tax_rate_year: Option<i64>,
+    pub result: Option<f64>,
+    pub result_year: Option<i64>,
+}
+
 /// What the finance extraction found for one year and kind.
 #[derive(FromRow, Serialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]

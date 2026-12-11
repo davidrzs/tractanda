@@ -202,6 +202,16 @@ export type PageHit = {
   highlights: [number, number][];
   original_url: string;
 };
+export type DocumentPageItem = {
+  page: number;
+  text: string | null;
+  reason: string | null;
+  section_types: string[];
+};
+export type DocumentPages = {
+  sha256: string;
+  pages: DocumentPageItem[];
+};
 // a document of a full-text search: how many of its pages match, and its three best pages
 export type TextDocument = Document & { matching_pages: number; pages: PageHit[] };
 export type TextPage = {
@@ -270,3 +280,17 @@ export type FinanceValue = {
   run_id: string;
 };
 export type Finances = { bfs_id: number; years: FinanceYear[]; values: FinanceValue[] };
+export type CantonCommuneFinance = {
+  bfs_id: number;
+  name: string;
+  documents: number;
+  tax_rate: number | null;
+  tax_rate_year: number | null;
+  result: number | null;
+  result_year: number | null;
+};
+export type CantonFinances = {
+  canton: string;
+  tax_rate_median: number | null;
+  communes: CantonCommuneFinance[];
+};

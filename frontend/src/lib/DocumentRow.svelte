@@ -148,6 +148,7 @@
   {#if hits?.length}<PageHits
       {hits}
       {matching}
+      sha256={doc.sha256}
       sections={doc.sections}
       languages={doc.languages}
       {lang}

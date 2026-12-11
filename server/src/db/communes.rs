@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use sqlx::{QueryBuilder, Sqlite, SqlitePool};
 
 use crate::models::{
-    BriefCard, BriefCommune, BriefQuestion, CantonCount, Commune, CommuneBrief, CommuneDetail,
-    Finances, Publication, RegisterEntry, RegisterRow,
+    BriefCard, BriefCommune, BriefQuestion, CantonCommuneFinance, CantonCount, CantonFinances,
+    Commune, CommuneBrief, CommuneDetail, Finances, Publication, RegisterEntry, RegisterRow,
 };
 
 /// Every commune of the archive, by canton and name, with its number of documents and its
@@ -165,10 +165,11 @@ struct BriefPayload {
 
 /// Machine-written overview cards and questions for one commune, if present in this build.
 pub async fn brief_for(pool: &SqlitePool, bfs_id: i64) -> sqlx::Result<Option<CommuneBrief>> {
-    let has_table: Option<(i64,)> =
-        sqlx::query_as("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'commune_briefs'")
-            .fetch_optional(pool)
-            .await?;
+    let has_table: Option<(i64,)> = sqlx::query_as(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'commune_briefs'",
+    )
+    .fetch_optional(pool)
+    .await?;
     if has_table.is_none() {
         return Ok(None);
     }
@@ -262,6 +263,101 @@ pub async fn finances(pool: &SqlitePool, bfs_id: i64) -> sqlx::Result<Option<Fin
         bfs_id,
         years,
         values,
+    }))
+}
+
+/// Cantons where many communes have separate school municipalities, so a political municipality's
+/// printed tax rate is not directly comparable across all communes in the canton.
+const SPLIT_SCHOOL_CANTONS: [&str; 2] = ["ZH", "TG"];
+
+/// `GET /api/cantons/{code}/finances`: latest plausible tax rate (`0 < rate < 1900`) and latest
+/// accounts result per commune of `code` (case-insensitive), plus the canton's median tax rate
+/// (omitted for cantons in `SPLIT_SCHOOL_CANTONS`). None for an unknown canton code.
+pub async fn canton_finances(
+    pool: &SqlitePool,
+    code: &str,
+) -> sqlx::Result<Option<CantonFinances>> {
+    let canton = code.to_ascii_uppercase();
+    let known: Option<(i64,)> =
+        sqlx::query_as("SELECT bfs_id FROM communes WHERE canton = ? LIMIT 1")
+            .bind(&canton)
+            .fetch_optional(pool)
+            .await?;
+    if known.is_none() {
+        return Ok(None);
+    }
+
+    let rows: Vec<(i64, String, i64, String, String, i64, f64)> = sqlx::query_as(
+        "SELECT c.bfs_id, c.name, \
+         (SELECT count(*) FROM document_communes dc WHERE dc.bfs_id = c.bfs_id) AS documents, \
+         f.key, f.kind, f.year, f.hundredths / 100.0 AS value \
+         FROM finance_values f \
+         JOIN communes c ON c.bfs_id = f.bfs_id \
+         WHERE c.canton = ? \
+           AND ((f.key = 'tax_rate' AND f.hundredths > 0 AND f.hundredths < 190000) \
+                OR (f.key = 'result' AND f.kind = 'accounts')) \
+         ORDER BY c.name, c.bfs_id, f.year DESC",
+    )
+    .bind(&canton)
+    .fetch_all(pool)
+    .await?;
+
+    let mut by_commune: HashMap<i64, CantonCommuneFinance> = HashMap::new();
+    for (bfs_id, name, documents, key, kind, year, value) in rows {
+        let entry = by_commune
+            .entry(bfs_id)
+            .or_insert_with(|| CantonCommuneFinance {
+                bfs_id,
+                name,
+                documents,
+                tax_rate: None,
+                tax_rate_year: None,
+                result: None,
+                result_year: None,
+            });
+        match key.as_str() {
+            "tax_rate" => {
+                let replace = match entry.tax_rate_year {
+                    None => true,
+                    Some(prev) => year > prev || (year == prev && kind == "accounts"),
+                };
+                if replace {
+                    entry.tax_rate = Some(value);
+                    entry.tax_rate_year = Some(year);
+                }
+            }
+            "result" if entry.result_year.is_none_or(|prev| year > prev) => {
+                entry.result = Some(value);
+                entry.result_year = Some(year);
+            }
+            _ => {}
+        }
+    }
+
+    let mut communes: Vec<CantonCommuneFinance> = by_commune.into_values().collect();
+    communes.sort_by(|a, b| a.name.cmp(&b.name).then(a.bfs_id.cmp(&b.bfs_id)));
+
+    let tax_rate_median = if SPLIT_SCHOOL_CANTONS.contains(&canton.as_str()) {
+        None
+    } else {
+        let mut rates: Vec<f64> = communes.iter().filter_map(|c| c.tax_rate).collect();
+        rates.sort_by(f64::total_cmp);
+        if rates.is_empty() {
+            None
+        } else {
+            let mid = rates.len() / 2;
+            Some(if rates.len().is_multiple_of(2) {
+                ((rates[mid - 1] + rates[mid]) / 2.0 * 100.0).round() / 100.0
+            } else {
+                rates[mid]
+            })
+        }
+    };
+
+    Ok(Some(CantonFinances {
+        canton,
+        tax_rate_median,
+        communes,
     }))
 }
 

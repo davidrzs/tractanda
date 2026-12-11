@@ -1633,15 +1633,15 @@ async fn commune_pages_carry_their_facts_for_crawlers() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(headers["x-robots-tag"], "noindex, nofollow"); // indexing is off by default
     assert!(html.starts_with("<!doctype html><html lang=\"fr\">"));
-    let title = "Zürich : procès-verbaux, ordres du jour et budgets de la commune — Tractanda";
+    let title = "Zürich : procès-verbaux, budgets et finances de la commune — Tractanda";
     assert!(html.contains(&format!("<title>{title}</title>")));
     assert!(html.contains(
-        "<meta name=\"description\" content=\"Zürich (ZH) : procès-verbaux, ordres du jour, budgets \
-         et comptes 2024, 4 documents, recherche en texte intégral et liens vers les originaux.\">"
+        "<meta name=\"description\" content=\"Zürich (ZH) : procès-verbaux, décisions, budgets \
+         et finances 2024, 4 documents, recherche en texte intégral et liens vers les originaux.\">"
     ));
     // the span runs to the last year a document is about: bbbb is about 2025 and 2026
     let (_, _, vd) = page(&f.router, "/fr/gemeinden/5938").await;
-    assert!(vd.contains("budgets et comptes 2024–2026, 2 documents,"));
+    assert!(vd.contains("budgets et finances 2024–2026, 2 documents,"));
     assert!(
         html.contains("<link rel=\"canonical\" href=\"https://example.test/fr/gemeinden/261\">")
     );
@@ -1703,11 +1703,11 @@ async fn canton_pages_list_their_communes_for_crawlers() {
     let (status, _, html) = page(&f.router, "/fr/kantone/zh").await;
     assert_eq!(status, StatusCode::OK);
     assert!(html.contains(
-        "<title>Canton de Zurich : procès-verbaux, ordres du jour et budgets des communes — Tractanda</title>"
+        "<title>Canton de Zurich : procès-verbaux, budgets et finances des communes — Tractanda</title>"
     ));
     assert!(html.contains(
-        "<meta name=\"description\" content=\"Canton de Zurich : procès-verbaux, ordres du jour, \
-         budgets et comptes de 1 communes, recherche en texte intégral et liens vers les originaux.\">"
+        "<meta name=\"description\" content=\"Canton de Zurich : procès-verbaux, budgets et \
+         comptes de 1 communes, recherche en texte intégral et liens vers les originaux.\">"
     ));
     assert!(html.contains("<link rel=\"canonical\" href=\"https://example.test/fr/kantone/zh\">"));
     assert!(html.contains("hreflang=\"it\" href=\"https://example.test/it/kantone/zh\""));
@@ -2792,14 +2792,84 @@ INSERT INTO commune_briefs VALUES (
     assert_eq!(status, StatusCode::OK);
     assert!(yverdon["brief"].is_null());
 
-    // Crawler SSR HTML embeds cards & questions with source links
-    let (status, _, body) = send(&router, Request::get("/de/gemeinden/261").body(Body::empty()).unwrap()).await;
+    // Crawler SSR HTML embeds cards, questions, and FAQPage JSON-LD
+    let (status, _, body) = send(
+        &router,
+        Request::get("/de/gemeinden/261")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
     let html = String::from_utf8(body.to_vec()).unwrap();
     assert!(html.contains("119 % — Steuerfuss 2024"));
     assert!(html.contains("Wie hoch ist der Steuerfuss 2024?"));
     assert!(html.contains("/original/cccc?commune=261&amp;page=4"));
+    assert!(html.contains("\"@type\":\"FAQPage\""));
+    assert!(html.contains("\"@type\":\"AdministrativeArea\""));
 
     let _ = std::fs::remove_file(&database);
     let _ = std::fs::remove_dir_all(&static_dir);
+}
+
+#[tokio::test]
+async fn a_canton_exposes_its_headline_financial_figures_and_ssr_table() {
+    let f = fixture(false).await;
+    // ZH has separate school municipalities, so tax_rate_median is intentionally omitted
+    let (status, zh) = get(&f.router, "/api/cantons/zh/finances").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(zh["canton"], "ZH");
+    assert!(zh["tax_rate_median"].is_null());
+    assert_eq!(zh["communes"].as_array().unwrap().len(), 1);
+    assert_eq!(zh["communes"][0]["bfs_id"], 261);
+    assert_eq!(zh["communes"][0]["tax_rate"], 119.0);
+    assert_eq!(zh["communes"][0]["tax_rate_year"], 2024);
+
+    // a canton without extracted figures returns an empty list; unknown canton returns 404
+    let (status, vd) = get(&f.router, "/api/cantons/VD/finances").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(vd["communes"], json!([]));
+    assert!(vd["tax_rate_median"].is_null());
+    let (status, _) = get(&f.router, "/api/cantons/XX/finances").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    // SSR canton page embeds the finance table for crawlers
+    let (status, _, html) = page(&f.router, "/de/kantone/zh").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(html.contains("<h2>Steuerfüsse und Rechnungsabschlüsse</h2>"));
+    assert!(html.contains("/de/gemeinden/261/finanzen"));
+    assert!(html.contains("119 (2024)"));
+}
+
+#[tokio::test]
+async fn a_commune_has_an_atom_feed_without_raw_urls() {
+    let f = fixture(false).await;
+    let (status, headers, xml) = page(&f.router, "/de/gemeinden/261/feed.xml").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        headers[header::CONTENT_TYPE],
+        "application/atom+xml; charset=utf-8"
+    );
+    assert_eq!(headers["x-robots-tag"], "noindex");
+    assert!(xml.contains("<feed xmlns=\"http://www.w3.org/2005/Atom\" xml:lang=\"de\">"));
+    assert!(xml.contains("<title>Zürich (ZH) — Tractanda</title>"));
+    assert!(xml.contains("<id>urn:tractanda:doc:aaaa</id>"));
+    assert!(xml.contains("href=\"https://example.test/original/aaaa?commune=261\""));
+    // privacy invariant: never expose raw municipal file URLs in feeds
+    assert!(!xml.contains("stadt-zuerich.ch"));
+
+    // unprefixed path redirects cleanly to /de/
+    let (status, headers, _) = page(&f.router, "/gemeinden/261/feed.xml").await;
+    assert_eq!(status, StatusCode::PERMANENT_REDIRECT);
+    assert_eq!(headers[header::LOCATION], "/de/gemeinden/261/feed.xml");
+
+    let (status, _, _) = page(&f.router, "/de/gemeinden/99999/feed.xml").await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    // SSR commune page advertises the feed for autodiscovery
+    let (status, _, html) = page(&f.router, "/de/gemeinden/261").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(html.contains(
+        "type=\"application/atom+xml\" title=\"Zürich: Protokolle, Budgets und Finanzen der Gemeinde — Tractanda\" href=\"https://example.test/de/gemeinden/261/feed.xml\""
+    ));
 }

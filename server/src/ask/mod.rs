@@ -101,6 +101,13 @@ pub struct Scope {
     pub name: String,
     pub canton: String,
 }
+
+/// One completed question/answer round passed back by the browser for a follow-up question.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
+pub struct Turn {
+    pub question: String,
+    pub answer: String,
+}
 /// A call cut off before it answered is counted with this many output tokens, and as its first
 /// call with this many input tokens (the prompt, the tools and the question).
 const CUT_OUTPUT: u64 = 1_000;

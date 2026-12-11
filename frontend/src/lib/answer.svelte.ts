@@ -6,9 +6,10 @@
 // outside (a shared link, a link on another site), or changed there only by a filter, asks
 // nothing and offers a button (`offer`). So no other site can make its visitors spend the
 // chatbot's limits, or show them an answer it steered.
-import { ask, challenge, solve, Refused } from '$lib/ask';
+import { ask, challenge, solve, Refused, type Turn } from '$lib/ask';
 
 export type Step = { tool: string; args: Record<string, unknown> };
+export const MAX_FOLLOWUPS = 2;
 
 export class Answer {
   /** `off`: the chatbot is off or not configured, and nothing is shown. `checking`: finding out
@@ -16,6 +17,11 @@ export class Answer {
   status = $state<'preparing' | 'searching' | 'done' | 'off' | 'checking' | 'none'>('preparing');
   steps = $state<Step[]>([]);
   text = $state('');
+  followups = $state<string[]>([]);
+  /** Completed prior rounds in this thread (at most `MAX_FOLLOWUPS`). */
+  thread = $state<Turn[]>([]);
+  /** The active question (starts as `question`, changes when a follow-up is asked). */
+  activeQuestion = $state('');
   /** An outcome or refusal code when there is no answer (copy/ask.ts translates it). */
   problem = $state('');
   /** The first full-text search the answer made, for the list below. */
@@ -28,7 +34,9 @@ export class Answer {
     readonly question: string,
     readonly lang: string,
     readonly commune?: number
-  ) {}
+  ) {
+    this.activeQuestion = question;
+  }
 
   async run() {
     const signal = this.controller.signal;
@@ -37,7 +45,7 @@ export class Answer {
       const solution = await solve(c.challenge, c.bits, signal);
       this.status = 'searching';
       await ask(
-        this.question,
+        this.activeQuestion,
         this.lang,
         { challenge: c.challenge, solution },
         (event) => {
@@ -45,10 +53,12 @@ export class Answer {
             this.steps = [...this.steps, { tool: event.tool, args: event.args }];
             if (!this.search && event.tool === 'search_text') this.search = event.args;
           } else if (event.kind === 'answer') this.text = event.text;
+          else if (event.kind === 'followups') this.followups = event.questions;
           else if (event.outcome !== 'answered') this.problem = event.outcome;
         },
         signal,
-        this.commune
+        this.commune,
+        this.thread.length ? this.thread : undefined
       );
       if (!this.text && !this.problem) this.problem = 'failed';
       this.status = 'done';
@@ -61,6 +71,23 @@ export class Answer {
       this.problem = e instanceof Refused ? e.reason : 'broken';
       this.status = 'done';
     }
+  }
+
+  /** Ask a follow-up question in the same thread (at most `MAX_FOLLOWUPS` follow-ups). */
+  askFollowup(nextQuestion: string) {
+    const trimmed = nextQuestion.trim();
+    if (trimmed.length < 3 || trimmed.length > 500) return;
+    if (this.thread.length >= MAX_FOLLOWUPS || !this.text || this.status !== 'done') return;
+    this.thread = [...this.thread, { question: this.activeQuestion, answer: this.text }];
+    this.activeQuestion = trimmed;
+    this.steps = [];
+    this.text = '';
+    this.followups = [];
+    this.problem = '';
+    this.status = 'preparing';
+    this.controller = new AbortController();
+    this.stopped = false;
+    void this.run();
   }
 
   /** Whether the chatbot is on, before offering to ask: a challenge costs nothing. */

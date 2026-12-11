@@ -11,11 +11,12 @@ use rig_agent::agent::{
 };
 use rig_agent::completion::PromptError;
 use rig_core::effect::{EffectId, EffectKind};
+use rig_core::message::Message;
 use serde_json::{Map, Value, json};
 use tokio::sync::mpsc;
 
-use super::{Ask, Scope};
 use super::store::Entry;
+use super::{Ask, Scope, Turn};
 
 /// Model calls per question.
 pub const MAX_TURNS: usize = 6;
@@ -43,17 +44,54 @@ pub fn limits_label() -> String {
     )
 }
 
-/// What the page receives, in order: steps, then the answer if there is one, then the end.
+/// What the page receives, in order: steps, then the answer if there is one, optional suggested
+/// follow-up questions, then the end.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
     /// A tool call, with its arguments as they ran.
     Step { tool: String, args: Value },
     /// The answer's text (Markdown links, bold and lists).
     Answer(String),
+    /// Up to 2 suggested follow-up questions grounded in the documents read.
+    Followups(Vec<String>),
     /// How the question ended: `answered`, `too_broad`, `used_up`, `budget`, `busy`, `timeout`,
     /// `cancelled`, `empty`, `no_credit` (the provider refused for want of money: answers pause)
     /// or `failed`.
     End(&'static str),
+}
+
+/// Split an answer and its optional trailing `---` follow-up list into `(body, followups)`.
+pub fn split_followups(raw: &str) -> (String, Vec<String>) {
+    let lines: Vec<&str> = raw.lines().collect();
+    let Some(sep) = lines.iter().rposition(|line| line.trim() == "---") else {
+        return (raw.trim().to_string(), Vec::new());
+    };
+    let tail: Vec<String> = lines[sep + 1..]
+        .iter()
+        .map(|l| l.trim())
+        .filter(|l| !l.is_empty())
+        .filter_map(|l| {
+            let item = l
+                .strip_prefix("- ")
+                .or_else(|| l.strip_prefix("* "))
+                .or_else(|| l.strip_prefix("• "))?;
+            let q = item.trim();
+            if q.chars().count() >= 5 && q.chars().count() <= 160 {
+                Some(q.to_string())
+            } else {
+                None
+            }
+        })
+        .take(2)
+        .collect();
+    if tail.is_empty() {
+        return (raw.trim().to_string(), Vec::new());
+    }
+    let body = lines[..sep].join("\n").trim().to_string();
+    if body.is_empty() {
+        return (raw.trim().to_string(), Vec::new());
+    }
+    (body, tail)
 }
 
 #[derive(Default, Clone)]
@@ -311,6 +349,7 @@ pub async fn answer(
     question: String,
     lang: Option<String>,
     commune: Option<Scope>,
+    history: Vec<Turn>,
     events: mpsc::Sender<Event>,
 ) {
     let tally = Arc::new(Mutex::new(Tally::default()));
@@ -320,12 +359,25 @@ pub async fn answer(
         events: events.clone(),
     };
     let started = Instant::now();
-    let run = ask
+    let has_history = !history.is_empty();
+    let mut run = ask
         .agent
         .prompt(question.clone())
         .preamble(super::prompt_for(lang.as_deref(), commune.as_ref()))
         .add_hook(guard)
         .max_turns(MAX_TURNS);
+    if has_history {
+        let messages: Vec<Message> = history
+            .into_iter()
+            .flat_map(|turn| {
+                [
+                    Message::user(turn.question),
+                    Message::assistant(turn.answer),
+                ]
+            })
+            .collect();
+        run = run.history(messages);
+    }
     let result = tokio::select! {
         result = tokio::time::timeout(TIMEOUT, run) => Some(result),
         () = events.closed() => None,
@@ -370,13 +422,18 @@ pub async fn answer(
             }
         },
     };
-    if let Some(text) = &answer {
-        let _ = events.send(Event::Answer(text.clone())).await;
+    if let Some(raw) = &answer {
+        let (body, followups) = split_followups(raw);
+        let _ = events.send(Event::Answer(body)).await;
+        if !followups.is_empty() {
+            let _ = events.send(Event::Followups(followups)).await;
+        }
     }
     let _ = events.send(Event::End(outcome)).await;
     let steps = Value::Array(tally.steps);
     let commune_id = commune.as_ref().map(|c| c.bfs_id);
-    if let Some(text) = &answer
+    if !has_history
+        && let Some(text) = &answer
         && Ask::is_example(&question, commune_id)
         && let Err(error) = ask
             .store
@@ -457,5 +514,21 @@ mod tests {
         assert_eq!(pages(&json!({"from": 1})), 10);
         assert_eq!(pages(&json!({"from": 1, "to": u64::MAX})), u64::MAX);
         assert_eq!(pages(&json!({"from": u64::MAX})), 1);
+    }
+
+    #[test]
+    fn followups_are_split_from_the_answer_body() {
+        let raw = "Der Steuerfuss beträgt 119 %.\n\n---\n- Wie hat sich der Steuerfuss seit 2020 entwickelt?\n- Welche Investitionen sind für 2025 geplant?\n";
+        let (body, followups) = split_followups(raw);
+        assert_eq!(body, "Der Steuerfuss beträgt 119 %.");
+        assert_eq!(
+            followups,
+            vec![
+                "Wie hat sich der Steuerfuss seit 2020 entwickelt?",
+                "Welche Investitionen sind für 2025 geplant?",
+            ]
+        );
+        let plain = "Keine Treffer im Archiv.";
+        assert_eq!(split_followups(plain), (plain.to_string(), vec![]));
     }
 }

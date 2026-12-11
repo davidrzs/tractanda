@@ -21,7 +21,7 @@ from . import context, record, store
 
 log = logging.getLogger(__name__)
 
-MAX_RETRIES = 3
+MAX_RETRIES = 4
 RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
 
 
@@ -111,7 +111,7 @@ def _call_one(
                 resp = client.post(url, headers=headers, json=payload_body)
             if resp.status_code in RETRY_STATUSES and attempt < MAX_RETRIES:
                 wait = _retry_after(resp, attempt)
-                if resp.status_code == 429 and pacer is not None:
+                if resp.status_code in (429, 503, 504) and pacer is not None:
                     pacer.backoff(wait)
                 log.warning(
                     "brief %s (%s): HTTP %d, retrying in %.1fs (%d/%d)",
@@ -135,6 +135,8 @@ def _call_one(
             last_error = str(exc)
             if attempt < MAX_RETRIES:
                 wait = float(10 * (2**attempt))
+                if pacer is not None:
+                    pacer.backoff(wait)
                 log.warning(
                     "brief %s (%s): %s, retrying in %.1fs (%d/%d)",
                     ctx.bfs_id,
@@ -192,16 +194,85 @@ def run(
                     """
                     SELECT dc.bfs_id
                     FROM document_communes dc
-                    WHERE EXISTS (SELECT 1 FROM ft.pages p WHERE p.sha256 = dc.sha256)
                     GROUP BY dc.bfs_id
                     ORDER BY count(DISTINCT dc.sha256) DESC, dc.bfs_id ASC
                     """
                 ).fetchall()
             ]
 
-        pending: list[context.CommuneContext] = []
-        skipped = 0
+    log.info(
+        "brief %s (%s): scanning %d communes (workers=%d, rpm=%.1f)",
+        rec.version,
+        rec.settings.model,
+        len(bfs_ids),
+        workers,
+        rpm,
+    )
+    ok = 0
+    failed = 0
+    skipped = 0
+    submitted = 0
+    pacer = Pacer(rpm)
+    max_in_flight = max(1, workers)
+
+    with (
+        closing(sqlite3.connect(f"file:{serving_path}?mode=ro", uri=True)) as read_db,
+        closing(store.connect(process_path)) as proc_db,
+        concurrent.futures.ThreadPoolExecutor(max_workers=max_in_flight) as pool,
+    ):
+        read_db.execute(f"ATTACH DATABASE 'file:{fulltext_path}?mode=ro' AS ft")
+        in_flight: dict[concurrent.futures.Future[Any], context.CommuneContext] = {}
+
+        def drain_one() -> None:
+            nonlocal ok, failed
+            done_futs, _ = concurrent.futures.wait(
+                in_flight, return_when=concurrent.futures.FIRST_COMPLETED
+            )
+            for fut in done_futs:
+                ctx = in_flight.pop(fut)
+                payload, errors, usage, elapsed = fut.result()
+                now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+                store.save(
+                    proc_db,
+                    bfs_id=ctx.bfs_id,
+                    prompt_version=rec.version,
+                    model=rec.settings.model,
+                    docs_fingerprint=ctx.docs_fingerprint,
+                    language=ctx.language,
+                    payload=payload,
+                    errors=errors,
+                    prompt_tokens=usage.get("prompt_tokens"),
+                    completion_tokens=usage.get("completion_tokens"),
+                    elapsed_s=elapsed,
+                    created_at=now,
+                )
+                done_now = ok + failed + 1
+                if not errors:
+                    ok += 1
+                    log.info(
+                        "brief [%d] %s (%s): OK in %.1fs (%d cards, %d questions)",
+                        done_now,
+                        ctx.bfs_id,
+                        ctx.name,
+                        elapsed,
+                        len(payload["cards"]),
+                        len(payload["questions"]),
+                    )
+                else:
+                    failed += 1
+                    log.warning(
+                        "brief [%d] %s (%s): %s",
+                        done_now,
+                        ctx.bfs_id,
+                        ctx.name,
+                        "; ".join(errors),
+                    )
+
         for bfs_id in bfs_ids:
+            if limit is not None and submitted >= limit:
+                break
+            while len(in_flight) >= max_in_flight:
+                drain_one()
             ctx = context.gather(read_db, bfs_id, rec.settings)
             if ctx is None:
                 continue
@@ -213,68 +284,10 @@ def run(
             ):
                 skipped += 1
                 continue
-            pending.append(ctx)
-            if limit is not None and len(pending) >= limit:
-                break
+            in_flight[pool.submit(_call_one, key, rec, ctx, pacer)] = ctx
+            submitted += 1
 
-    log.info(
-        "brief %s (%s): %d to run, %d skipped (workers=%d, rpm=%.1f)",
-        rec.version,
-        rec.settings.model,
-        len(pending),
-        skipped,
-        workers,
-        rpm,
-    )
-    ok = 0
-    failed = 0
-    total = len(pending)
-    pacer = Pacer(rpm)
-    with (
-        closing(store.connect(process_path)) as proc_db,
-        concurrent.futures.ThreadPoolExecutor(max_workers=max(1, workers)) as pool,
-    ):
-        futures = {pool.submit(_call_one, key, rec, ctx, pacer): ctx for ctx in pending}
-        for fut in concurrent.futures.as_completed(futures):
-            ctx = futures[fut]
-            payload, errors, usage, elapsed = fut.result()
-            now = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-            store.save(
-                proc_db,
-                bfs_id=ctx.bfs_id,
-                prompt_version=rec.version,
-                model=rec.settings.model,
-                docs_fingerprint=ctx.docs_fingerprint,
-                language=ctx.language,
-                payload=payload,
-                errors=errors,
-                prompt_tokens=usage.get("prompt_tokens"),
-                completion_tokens=usage.get("completion_tokens"),
-                elapsed_s=elapsed,
-                created_at=now,
-            )
-            done_now = ok + failed + 1
-            if not errors:
-                ok += 1
-                log.info(
-                    "brief [%d/%d] %s (%s): OK in %.1fs (%d cards, %d questions)",
-                    done_now,
-                    total,
-                    ctx.bfs_id,
-                    ctx.name,
-                    elapsed,
-                    len(payload["cards"]),
-                    len(payload["questions"]),
-                )
-            else:
-                failed += 1
-                log.warning(
-                    "brief [%d/%d] %s (%s): %s",
-                    done_now,
-                    total,
-                    ctx.bfs_id,
-                    ctx.name,
-                    "; ".join(errors),
-                )
+        while in_flight:
+            drain_one()
 
     return {"ok": ok, "failed": failed, "skipped": skipped}

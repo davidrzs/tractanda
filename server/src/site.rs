@@ -103,6 +103,7 @@ pub struct Words {
     pub canton_line: &'static str,
     pub canton_title: &'static str,
     pub canton_description: &'static str,
+    pub finances: &'static str,
     pub api: &'static str,
     pub api_text: &'static str,
     pub licences: &'static str,
@@ -118,8 +119,8 @@ const DE: Words = Words {
              hat noch niemand geprüft.",
     with_documents: "Gemeinden mit Dokumenten",
     commune_line: "{name} ({canton}): {documents} Dokumente im offenen Archiv Tractanda.",
-    commune_title: "{name}: Protokolle, Traktanden und Budgets der Gemeinde",
-    commune_description: "{name} ({canton}): Protokolle, Traktandenlisten, Budgets und Rechnungen{years}, \
+    commune_title: "{name}: Protokolle, Budgets und Finanzen der Gemeinde",
+    commune_description: "{name} ({canton}): Protokolle, Beschlüsse, Budgets und Finanzen{years}, \
                           {documents} Dokumente, im Volltext durchsuchbar, mit Links zu den Originalen.",
     by_year: "Dokumente nach Jahr",
     no_year: "ohne Jahr",
@@ -138,10 +139,11 @@ const DE: Words = Words {
     cantons: "Kantone",
     communes: "Gemeinden",
     canton_line: "{name}: {communes} Gemeinden mit Dokumenten im offenen Archiv Tractanda.",
-    canton_title: "{name}: Protokolle, Traktanden und Budgets der Gemeinden",
-    canton_description: "{name}: Protokolle, Traktandenlisten, Budgets und Rechnungen aus \
+    canton_title: "{name}: Protokolle, Budgets und Finanzen der Gemeinden",
+    canton_description: "{name}: Protokolle, Budgets und Rechnungen aus \
                          {communes} Gemeinden, im Volltext durchsuchbar, mit Links zu den \
                          Originalen.",
+    finances: "Steuerfüsse und Rechnungsabschlüsse",
     api: "API und MCP-Server",
     api_text: "Das Archiv ohne Schlüssel abfragen: eine JSON-API und ein MCP-Server für \
                KI-Assistenten, mit Volltextsuche in den Seiten der Dokumente.",
@@ -159,9 +161,9 @@ const FR: Words = Words {
              vérifié ce classement.",
     with_documents: "Communes avec des documents",
     commune_line: "{name} ({canton}) : {documents} documents dans l’archive ouverte Tractanda.",
-    commune_title: "{name} : procès-verbaux, ordres du jour et budgets de la commune",
-    commune_description: "{name} ({canton}) : procès-verbaux, ordres du jour, budgets et \
-                          comptes{years}, {documents} documents, recherche en texte intégral et liens \
+    commune_title: "{name} : procès-verbaux, budgets et finances de la commune",
+    commune_description: "{name} ({canton}) : procès-verbaux, décisions, budgets et \
+                          finances{years}, {documents} documents, recherche en texte intégral et liens \
                           vers les originaux.",
     by_year: "Documents par année",
     no_year: "sans année",
@@ -182,10 +184,11 @@ const FR: Words = Words {
     communes: "Communes",
     canton_line: "{name} : {communes} communes avec des documents dans l’archive ouverte \
                   Tractanda.",
-    canton_title: "{name} : procès-verbaux, ordres du jour et budgets des communes",
-    canton_description: "{name} : procès-verbaux, ordres du jour, budgets et comptes de \
+    canton_title: "{name} : procès-verbaux, budgets et finances des communes",
+    canton_description: "{name} : procès-verbaux, budgets et comptes de \
                          {communes} communes, recherche en texte intégral et liens vers les \
                          originaux.",
+    finances: "Taux d’imposition et comptes",
     api: "API et serveur MCP",
     api_text: "Interroger l’archive sans clé : une API JSON et un serveur MCP pour les \
                assistants d’IA, avec une recherche plein texte dans les pages des documents.",
@@ -203,9 +206,9 @@ const IT: Words = Words {
              verificato questa classificazione.",
     with_documents: "Comuni con documenti",
     commune_line: "{name} ({canton}): {documents} documenti nell’archivio aperto Tractanda.",
-    commune_title: "{name}: verbali, ordini del giorno e preventivi del comune",
-    commune_description: "{name} ({canton}): verbali, ordini del giorno, preventivi e \
-                          consuntivi{years}, {documents} documenti, ricerca a testo integrale e link \
+    commune_title: "{name}: verbali, preventivi e finanze del comune",
+    commune_description: "{name} ({canton}): verbali, decisioni, preventivi e \
+                          finanze{years}, {documents} documenti, ricerca a testo integrale e link \
                           agli originali.",
     by_year: "Documenti per anno",
     no_year: "senza anno",
@@ -225,9 +228,10 @@ const IT: Words = Words {
     cantons: "Cantoni",
     communes: "Comuni",
     canton_line: "{name}: {communes} comuni con documenti nell’archivio aperto Tractanda.",
-    canton_title: "{name}: verbali, ordini del giorno e preventivi dei comuni",
-    canton_description: "{name}: verbali, ordini del giorno, preventivi e consuntivi di \
+    canton_title: "{name}: verbali, preventivi e finanze dei comuni",
+    canton_description: "{name}: verbali, preventivi e consuntivi di \
                          {communes} comuni, ricerca a testo integrale e link agli originali.",
+    finances: "Moltiplicatori d’imposta e consuntivi",
     api: "API e server MCP",
     api_text: "Interrogare l’archivio senza chiave: un’API JSON e un server MCP per gli \
                assistenti IA, con ricerca a testo integrale nelle pagine dei documenti.",
@@ -245,8 +249,8 @@ const EN: Words = Words {
              sorting yet.",
     with_documents: "Municipalities with documents",
     commune_line: "{name} ({canton}): {documents} documents in the open archive Tractanda.",
-    commune_title: "{name}: minutes, agendas and budgets of the municipality",
-    commune_description: "{name} ({canton}): minutes, agendas, budgets and accounts{years}, \
+    commune_title: "{name}: minutes, budgets and finances of the municipality",
+    commune_description: "{name} ({canton}): minutes, decisions, budgets and finances{years}, \
                           {documents} documents, full-text search and links to the originals.",
     by_year: "Documents by year",
     no_year: "no year",
@@ -266,9 +270,10 @@ const EN: Words = Words {
     communes: "Municipalities",
     canton_line: "{name}: {communes} municipalities with documents in the open archive \
                   Tractanda.",
-    canton_title: "{name}: minutes, agendas and budgets of the municipalities",
-    canton_description: "{name}: minutes, agendas, budgets and accounts of {communes} \
+    canton_title: "{name}: minutes, budgets and finances of the municipalities",
+    canton_description: "{name}: minutes, budgets and accounts of {communes} \
                          municipalities, full-text search and links to the originals.",
+    finances: "Tax rates and accounts",
     api: "API and MCP server",
     api_text: "Query the archive without a key: a JSON API and an MCP server for AI assistants, \
                with full-text search in the pages of the documents.",
@@ -437,6 +442,16 @@ impl Site {
             "<link rel=\"alternate\" hreflang=\"x-default\" href=\"{}\">\n",
             escape(&self.url(Lang::De, &page.path))
         ));
+        if let Some(rest) = page.path.strip_prefix("/gemeinden/")
+            && !rest.is_empty()
+            && !rest.contains('/')
+        {
+            head.push_str(&format!(
+                "<link rel=\"alternate\" type=\"application/atom+xml\" title=\"{}\" href=\"{}/feed.xml\">\n",
+                escape(&page.title),
+                escape(&url)
+            ));
+        }
         if page.noindex {
             head.push_str("<meta name=\"robots\" content=\"noindex\">\n");
         }

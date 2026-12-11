@@ -5,7 +5,11 @@ import { defineConfig } from 'vite';
 // In development and preview the API comes from the Rust server (or API_ORIGIN).
 const api = process.env.API_ORIGIN || 'http://127.0.0.1:8000';
 const target = { target: api, changeOrigin: true };
-const proxy = { '/api': target, '/original': target };
+const proxy = {
+  '/api': target,
+  '/original': target,
+  '^/(?:(?:de|fr|it|en)/)?gemeinden/\\d+/feed\\.xml$': target
+};
 // Extra host names the dev server answers to (comma-separated), e.g. to open it from another machine.
 const allowedHosts = process.env.ALLOWED_HOSTS?.split(',');
 // The commit the site is built from, for the footer (src/lib/release.ts): its short hash, and

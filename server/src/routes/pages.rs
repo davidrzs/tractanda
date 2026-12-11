@@ -281,6 +281,125 @@ pub async fn commune_tab(
     }
 }
 
+/// Atom 1.0 feed of a commune's newest documents (`/{lang}/gemeinden/{id}/feed.xml` and
+/// `/gemeinden/{id}/feed.xml`). Links go through `/original/{sha256}?commune={bfs_id}`, never
+/// exposing raw municipal document URLs.
+pub async fn commune_feed(state: AppState, lang: Lang, id: String) -> Result<Response, ApiError> {
+    let found = match id.parse::<i64>() {
+        Ok(bfs_id) if bfs_id > 0 => {
+            pages::commune(&state.db, bfs_id, &state.site.public_url).await?
+        }
+        _ => None,
+    };
+    let Some((c, documents)) = found else {
+        return Ok((StatusCode::NOT_FOUND, "Not Found").into_response());
+    };
+    let w = lang.words();
+    let page_url = state.site.url(lang, &format!("/gemeinden/{}", c.bfs_id));
+    let self_url = format!("{page_url}/feed.xml");
+    let subtitle = fill(
+        w.commune_line,
+        &[
+            ("name", c.name.clone()),
+            ("canton", c.canton.clone()),
+            ("documents", lang.number(c.documents)),
+        ],
+    );
+    let updated = documents
+        .items
+        .iter()
+        .filter_map(|d| {
+            d.date
+                .as_deref()
+                .or(d.listing_date.as_deref())
+                .or(Some(&d.first_seen))
+        })
+        .map(atom_timestamp)
+        .max()
+        .unwrap_or_else(|| "1970-01-01T00:00:00Z".to_string());
+
+    let mut xml = format!(
+        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n\
+         <feed xmlns=\"http://www.w3.org/2005/Atom\" xml:lang=\"{}\">\n\
+         <id>{}</id>\n\
+         <title>{} ({}) — Tractanda</title>\n\
+         <subtitle>{}</subtitle>\n\
+         <link rel=\"self\" type=\"application/atom+xml\" href=\"{}\"/>\n\
+         <link rel=\"alternate\" type=\"text/html\" href=\"{}\"/>\n\
+         <updated>{}</updated>\n",
+        lang.code(),
+        escape(&self_url),
+        escape(&c.name),
+        escape(&c.canton),
+        escape(&subtitle),
+        escape(&self_url),
+        escape(&page_url),
+        escape(&updated),
+    );
+    for d in &documents.items {
+        let title = d.title.as_deref().unwrap_or(w.untitled);
+        let entry_date = d
+            .date
+            .as_deref()
+            .or(d.listing_date.as_deref())
+            .unwrap_or(&d.first_seen);
+        let mut summary_parts = Vec::new();
+        if let Some(body) = d.body_name.as_deref().filter(|s| !s.is_empty()) {
+            summary_parts.push(body.to_string());
+        }
+        let kinds: Vec<&str> = d.sections.iter().map(|s| s.section_type.as_str()).collect();
+        if !kinds.is_empty() {
+            summary_parts.push(kinds.join(", "));
+        }
+        if let Some(pages) = d.page_count {
+            summary_parts.push(format!("{pages} p."));
+        }
+        let link = format!("{}?commune={}", d.original_url, c.bfs_id);
+        xml.push_str(&format!(
+            "<entry>\n\
+             <id>urn:tractanda:doc:{}</id>\n\
+             <title>{}</title>\n\
+             <link rel=\"alternate\" href=\"{}\"/>\n\
+             <updated>{}</updated>\n",
+            escape(&d.sha256),
+            escape(title),
+            escape(&link),
+            escape(&atom_timestamp(entry_date)),
+        ));
+        if !summary_parts.is_empty() {
+            xml.push_str(&format!(
+                "<summary>{}</summary>\n",
+                escape(&summary_parts.join(" · "))
+            ));
+        }
+        xml.push_str("</entry>\n");
+    }
+    xml.push_str("</feed>\n");
+
+    Ok((
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, "application/atom+xml; charset=utf-8"),
+            (header::CACHE_CONTROL, "public, max-age=3600"),
+            (header::HeaderName::from_static("x-robots-tag"), "noindex"),
+        ],
+        xml,
+    )
+        .into_response())
+}
+
+/// Normalise an ISO date (`YYYY-MM-DD`) or timestamp into RFC 3339 UTC for Atom `<updated>`.
+fn atom_timestamp(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.len() == 10 && trimmed.as_bytes()[4] == b'-' && trimmed.as_bytes()[7] == b'-' {
+        format!("{trimmed}T00:00:00Z")
+    } else if trimmed.contains('T') {
+        trimmed.to_string()
+    } else {
+        "1970-01-01T00:00:00Z".to_string()
+    }
+}
+
 pub async fn commune(state: AppState, lang: Lang, id: String) -> Result<Response, ApiError> {
     let path = format!("/gemeinden/{id}");
     let found = match id.parse::<i64>() {
@@ -318,7 +437,8 @@ pub async fn commune(state: AppState, lang: Lang, id: String) -> Result<Response
             escape(w.website)
         ));
     }
-    if let Some(brief) = crate::db::communes::brief_for(&state.db, c.bfs_id).await? {
+    let brief = crate::db::communes::brief_for(&state.db, c.bfs_id).await?;
+    if let Some(brief) = &brief {
         if !brief.cards.is_empty() {
             facts.push_str("<ul>");
             for card in &brief.cards {
@@ -401,6 +521,39 @@ pub async fn commune(state: AppState, lang: Lang, id: String) -> Result<Response
     if let Some(site) = website {
         place["sameAs"] = json!(site);
     }
+    let json_ld = match brief.as_ref().filter(|b| !b.questions.is_empty()) {
+        Some(b) => {
+            let mut place_node = place;
+            if let Some(obj) = place_node.as_object_mut() {
+                obj.remove("@context");
+            }
+            let main_entity: Vec<_> = b
+                .questions
+                .iter()
+                .map(|q| {
+                    json!({
+                        "@type": "Question",
+                        "name": q.question,
+                        "acceptedAnswer": {
+                            "@type": "Answer",
+                            "text": q.answer,
+                        }
+                    })
+                })
+                .collect();
+            json!({
+                "@context": "https://schema.org",
+                "@graph": [
+                    place_node,
+                    {
+                        "@type": "FAQPage",
+                        "mainEntity": main_entity,
+                    }
+                ]
+            })
+        }
+        None => place,
+    };
     // the span of years the documents concern, for the description in search results
     let known: Vec<i64> = documents
         .facets
@@ -434,7 +587,7 @@ pub async fn commune(state: AppState, lang: Lang, id: String) -> Result<Response
         ),
         description,
         path,
-        json_ld: Some(place),
+        json_ld: Some(json_ld),
         facts,
         // a commune without documents has nothing to find yet
         noindex: !state.site.index_communes || c.documents == 0,
@@ -474,6 +627,37 @@ pub async fn canton(state: AppState, lang: Lang, code: String) -> Result<Respons
             ));
         }
         facts.push_str("</ul>");
+    }
+    if let Some(cf) = crate::db::communes::canton_finances(&state.db, &code).await?
+        && !cf.communes.is_empty()
+    {
+        facts.push_str(&format!("<h2>{}</h2><table><tbody>", escape(w.finances)));
+        for c in &cf.communes {
+            let tax = match (c.tax_rate, c.tax_rate_year) {
+                (Some(r), Some(y)) => {
+                    let s = if r.fract().abs() < 1e-9 {
+                        format!("{}", r.round() as i64)
+                    } else {
+                        format!("{r:.2}")
+                    };
+                    format!("{s} ({y})")
+                }
+                _ => String::new(),
+            };
+            let res = match (c.result, c.result_year) {
+                (Some(v), Some(y)) => format!("{} CHF ({y})", lang.number(v.round() as i64)),
+                _ => String::new(),
+            };
+            facts.push_str(&format!(
+                "<tr><td><a href=\"/{}/gemeinden/{}/finanzen\">{}</a></td><td>{}</td><td>{}</td></tr>",
+                lang.code(),
+                c.bfs_id,
+                escape(&c.name),
+                escape(&tax),
+                escape(&res)
+            ));
+        }
+        facts.push_str("</tbody></table>");
     }
     let page = Page {
         lang,

@@ -63,12 +63,18 @@ type Texts = {
   briefStatus: string;
   briefQuestions: string;
   briefAskMore: string;
+  cantonMedian: string;
+  compareCanton: string;
+  neighbours: string;
+  neighboursLead: string;
+  kmAway: string;
+  feed: string;
 };
 
 export const commune: Record<Lang, Texts> = {
   de: {
     path: 'Pfad',
-    title: '{name}: Protokolle, Traktanden und Budgets der Gemeinde',
+    title: '{name}: Protokolle, Budgets und Finanzen der Gemeinde',
     cantons: {
       ZH: 'Kanton Zürich',
       BE: 'Kanton Bern',
@@ -169,11 +175,17 @@ export const commune: Record<Lang, Texts> = {
     briefHeading: 'Aktuelle Entscheide im Überblick',
     briefStatus: 'Maschinell zusammengefasst · Quellen prüfen',
     briefQuestions: 'Häufige Fragen aus den Dokumenten',
-    briefAskMore: 'Im Archiv weiterfragen'
+    briefAskMore: 'Im Archiv weiterfragen',
+    cantonMedian: 'Kantonsmedian {canton}: {median} · Rang {rank} von {total}',
+    compareCanton: 'Alle Steuerfüsse im {canton} vergleichen',
+    neighbours: 'Nachbargemeinden',
+    neighboursLead: 'Nahe gelegene Gemeinden mit Dokumenten im Archiv.',
+    kmAway: 'ca. {km} km',
+    feed: 'RSS-Feed'
   },
   fr: {
     path: 'Fil d’Ariane',
-    title: '{name} : procès-verbaux, ordres du jour et budgets de la commune',
+    title: '{name} : procès-verbaux, budgets et finances de la commune',
     cantons: {
       ZH: 'Canton de Zurich',
       BE: 'Canton de Berne',
@@ -275,11 +287,17 @@ export const commune: Record<Lang, Texts> = {
     briefHeading: 'Décisions récentes en bref',
     briefStatus: 'Résumés générés par machine · vérifiez les sources',
     briefQuestions: 'Questions clés issues des documents',
-    briefAskMore: 'Approfondir dans les archives'
+    briefAskMore: 'Approfondir dans les archives',
+    cantonMedian: 'Médiane {canton} : {median} · rang {rank} sur {total}',
+    compareCanton: 'Comparer tous les taux du {canton}',
+    neighbours: 'Communes voisines',
+    neighboursLead: 'Communes proches disposant de documents dans l’archive.',
+    kmAway: 'env. {km} km',
+    feed: 'Flux RSS'
   },
   it: {
     path: 'Percorso',
-    title: '{name}: verbali, ordini del giorno e preventivi del comune',
+    title: '{name}: verbali, preventivi e finanze del comune',
     cantons: {
       ZH: 'Cantone di Zurigo',
       BE: 'Cantone di Berna',
@@ -380,11 +398,17 @@ export const commune: Record<Lang, Texts> = {
     briefHeading: 'Decisioni recenti in breve',
     briefStatus: 'Riassunti generati automaticamente · verificate le fonti',
     briefQuestions: 'Domande chiave dai documenti',
-    briefAskMore: 'Approfondisci nell’archivio'
+    briefAskMore: 'Approfondisci nell’archivio',
+    cantonMedian: 'Mediana {canton}: {median} · posizione {rank} su {total}',
+    compareCanton: 'Confronta tutti i moltiplicatori del {canton}',
+    neighbours: 'Comuni vicini',
+    neighboursLead: 'Comuni nelle vicinanze con documenti nell’archivio.',
+    kmAway: 'ca. {km} km',
+    feed: 'Feed RSS'
   },
   en: {
     path: 'Breadcrumb',
-    title: '{name}: minutes, agendas and budgets of the municipality',
+    title: '{name}: minutes, budgets and finances of the municipality',
     cantons: {
       ZH: 'Canton of Zurich',
       BE: 'Canton of Bern',
@@ -485,7 +509,13 @@ export const commune: Record<Lang, Texts> = {
     briefHeading: 'Recent decisions at a glance',
     briefStatus: 'Machine-summarised · verify linked sources',
     briefQuestions: 'Key questions from the documents',
-    briefAskMore: 'Ask further in the archive'
+    briefAskMore: 'Ask further in the archive',
+    cantonMedian: 'Canton median ({canton}): {median} · rank {rank} of {total}',
+    compareCanton: 'Compare all tax rates in {canton}',
+    neighbours: 'Neighbouring municipalities',
+    neighboursLead: 'Nearby municipalities with documents in the archive.',
+    kmAway: 'approx. {km} km',
+    feed: 'RSS feed'
   }
 };
 

@@ -16,6 +16,10 @@ export const searchCopy: Record<
     firstFamily: string;
     answerTerms: string;
     exactWords: string;
+    readHere: string;
+    hidePage: string;
+    loadingPage: string;
+    pageUnavailable: string;
   }
 > = {
   de: {
@@ -30,7 +34,11 @@ export const searchCopy: Record<
     tips: 'Suchtipps',
     firstFamily: 'Erster Teil:',
     answerTerms: 'Die Suche, die die Antwort gemacht hat',
-    exactWords: 'Nach Ihren genauen Wörtern suchen'
+    exactWords: 'Nach Ihren genauen Wörtern suchen',
+    readHere: 'Seite hier lesen',
+    hidePage: 'Ausblenden',
+    loadingPage: 'Seite wird geladen …',
+    pageUnavailable: 'Seitentext nicht verfügbar.'
   },
   fr: {
     about: 'pour « {q} »',
@@ -44,7 +52,11 @@ export const searchCopy: Record<
     tips: 'Conseils de recherche',
     firstFamily: 'Première partie :',
     answerTerms: 'La recherche faite par la réponse',
-    exactWords: 'Chercher vos mots exacts'
+    exactWords: 'Chercher vos mots exacts',
+    readHere: 'Lire la page ici',
+    hidePage: 'Masquer',
+    loadingPage: 'Chargement de la page …',
+    pageUnavailable: 'Texte de la page indisponible.'
   },
   it: {
     about: 'per «{q}»',
@@ -58,7 +70,11 @@ export const searchCopy: Record<
     tips: 'Consigli di ricerca',
     firstFamily: 'Prima parte:',
     answerTerms: 'La ricerca fatta dalla risposta',
-    exactWords: 'Cercare le vostre parole esatte'
+    exactWords: 'Cercare le vostre parole esatte',
+    readHere: 'Leggi la pagina qui',
+    hidePage: 'Nascondi',
+    loadingPage: 'Caricamento della pagina …',
+    pageUnavailable: 'Testo della pagina non disponibile.'
   },
   en: {
     about: 'for “{q}”',
@@ -72,6 +88,10 @@ export const searchCopy: Record<
     tips: 'Search tips',
     firstFamily: 'First part:',
     answerTerms: 'The search the answer made',
-    exactWords: 'Search your exact words'
+    exactWords: 'Search your exact words',
+    readHere: 'Read page here',
+    hidePage: 'Hide',
+    loadingPage: 'Loading page …',
+    pageUnavailable: 'Page text unavailable.'
   }
 };

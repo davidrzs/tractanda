@@ -685,7 +685,10 @@ async fn a_question_can_be_scoped_to_one_commune_and_its_examples_are_cached_per
         ),
     )
     .await;
-    assert_eq!((status, reason(&body).as_str()), (StatusCode::BAD_REQUEST, "commune"));
+    assert_eq!(
+        (status, reason(&body).as_str()),
+        (StatusCode::BAD_REQUEST, "commune")
+    );
 
     // valid commune example runs once and is cached for that commune
     let ch = challenge(router).await;
@@ -716,4 +719,80 @@ async fn a_question_can_be_scoped_to_one_commune_and_its_examples_are_cached_per
     .await;
     assert_eq!(status, StatusCode::OK);
     assert!(body.contains("Zürich hat 2024 beschlossen."));
+}
+
+#[tokio::test]
+async fn followups_are_emitted_and_history_is_accepted_up_to_two_rounds() {
+    let fixture = fixture(
+        vec![
+            MockTurn::text(
+                "Zürich hat 2024 beschlossen.\n\n---\n- Wie hoch war der Kredit?\n- Gab es Gegenstimmen?\n",
+            )
+            .with_usage(tokens(100, 30)),
+            MockTurn::text("Der Kredit betrug 1 Mio. CHF.").with_usage(tokens(150, 20)),
+        ],
+        |_| {},
+    )
+    .await;
+    let router = &fixture.router;
+
+    // first round emits answer without `---` plus a dedicated followups event
+    let (status, body) = ask(router, "Was beschloss Zürich 2024?").await;
+    assert_eq!(status, StatusCode::OK);
+    let evs = events(&body);
+    let ans = evs.iter().find(|(k, _)| k == "answer").unwrap();
+    assert_eq!(ans.1["text"], "Zürich hat 2024 beschlossen.");
+    let fu = evs.iter().find(|(k, _)| k == "followups").unwrap();
+    assert_eq!(
+        fu.1["questions"],
+        json!(["Wie hoch war der Kredit?", "Gab es Gegenstimmen?"])
+    );
+
+    // follow-up with 1 prior round succeeds
+    let ch = challenge(router).await;
+    let sol = solve(&ch);
+    let (status, body) = send(
+        router,
+        question(
+            json!({
+                "question": "Wie hoch war der Kredit?",
+                "lang": "de",
+                "history": [{"question": "Was beschloss Zürich 2024?", "answer": "Zürich hat 2024 beschlossen."}],
+                "challenge": ch,
+                "solution": sol
+            }),
+            Some(ORIGIN),
+            BROWSER,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("Der Kredit betrug 1 Mio. CHF."));
+
+    // more than 2 prior rounds are refused
+    let ch = challenge(router).await;
+    let sol = solve(&ch);
+    let (status, body) = send(
+        router,
+        question(
+            json!({
+                "question": "Vierte Frage?",
+                "lang": "de",
+                "history": [
+                    {"question": "Q1", "answer": "A1"},
+                    {"question": "Q2", "answer": "A2"},
+                    {"question": "Q3", "answer": "A3"}
+                ],
+                "challenge": ch,
+                "solution": sol
+            }),
+            Some(ORIGIN),
+            BROWSER,
+        ),
+    )
+    .await;
+    assert_eq!(
+        (status, reason(&body).as_str()),
+        (StatusCode::BAD_REQUEST, "history")
+    );
 }

@@ -8,6 +8,7 @@
   import { copy, href, label, when, type Lang } from '$lib/i18n';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
+  import Rss from '@lucide/svelte/icons/rss';
   import Search from '@lucide/svelte/icons/search';
   let { data, children } = $props();
   let lang = $derived((page.params.lang || 'de') as Lang);
@@ -51,14 +52,19 @@
   );
 
   let q = $state('');
+  // the overview lists the brief's questions with their answers right below, so the head shows
+  // them on the other tabs only; without a brief, general examples on every tab
   let quickQuestions = $derived(
     c.brief?.questions?.length
-      ? c.brief.questions.slice(0, 3).map((item) => item.question)
+      ? page.route.id === '/[[lang=language]]/gemeinden/[id]'
+        ? []
+        : c.brief.questions.slice(0, 3).map((item) => item.question)
       : k.exampleQueries
   );
   const searchHref = (words: string) => {
-    const params = new URLSearchParams({ commune: String(c.bfs_id) });
-    if (words) params.set('q', words);
+    // the words first, as the form this replaced sent them and as the other search links write them
+    const params = new URLSearchParams(words ? { q: words } : {});
+    params.set('commune', String(c.bfs_id));
     return `${href('/suche', lang)}?${params}`;
   };
   function search(e: SubmitEvent) {
@@ -74,7 +80,14 @@
   }
 </script>
 
-<svelte:head><title>{k.title.replace('{name}', c.name)} — Tractanda</title></svelte:head>
+<svelte:head
+  ><title>{k.title.replace('{name}', c.name)} — Tractanda</title><link
+    rel="alternate"
+    type="application/atom+xml"
+    title="{c.name} ({c.canton}) — Tractanda"
+    href={`${base}/feed.xml`}
+  /></svelte:head
+>
 <div class="mx-auto max-w-7xl px-4 sm:px-6">
   <nav class="mt-6 text-sm text-muted-foreground" aria-label={k.path}>
     <ol class="flex flex-wrap items-center gap-x-1.5">
@@ -116,6 +129,12 @@
             href={website}
             target="_blank"
             rel="noreferrer">{domain(website)} ↗</a
+          >{/if}{#if c.documents}{' · '}<a
+            class="rounded-sm whitespace-nowrap text-muted-foreground underline decoration-border underline-offset-4 outline-none hover:text-foreground hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            href={`${base}/feed.xml`}
+            rel="alternate"
+            type="application/atom+xml"
+            ><Rss class="mr-1 inline size-3.5 align-[-2px]" aria-hidden="true" />{k.feed}</a
           >{/if}
       </p>
       {#if line}<div class="status-line mt-4 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
@@ -157,17 +176,19 @@
             <input type="hidden" name="commune" value={c.bfs_id} />
             <Button type="submit" class="h-11 px-6">{t.searchButton}</Button>
           </div>
-          <p
-            class="commune-examples mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-muted-foreground"
-          >
-            <span>{k.examples}</span>
-            {#each quickQuestions as example (example)}<a
-                href={searchHref(example)}
-                onclick={(e) => searchExample(e, example)}
-                class="rounded-md border border-border bg-white px-2.5 py-1 text-xs font-medium text-zinc-800 transition-colors hover:border-zinc-400 hover:bg-zinc-50 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >{example}</a
-              >{/each}
-          </p>
+          {#if quickQuestions.length}<div class="commune-examples mt-3 text-sm">
+              <p class="text-muted-foreground">{k.examples}</p>
+              <ul class="mt-1 space-y-1">
+                {#each quickQuestions as example (example)}<li>
+                    <a
+                      href={searchHref(example)}
+                      onclick={(e) => searchExample(e, example)}
+                      class="rounded-sm text-foreground underline decoration-border underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                      >{example}</a
+                    >
+                  </li>{/each}
+              </ul>
+            </div>{/if}
           <p class="ask-notice mt-2 text-xs leading-5 text-muted-foreground">
             {askCopy[lang].notice}
             <a

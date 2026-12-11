@@ -21,6 +21,8 @@ type AskCopy = {
   copyAddress: string;
   copyQuestion: string;
   copied: string;
+  followupPlaceholder: string;
+  followupButton: string;
 };
 
 export const askCopy: Record<Lang, AskCopy> = {
@@ -68,7 +70,9 @@ export const askCopy: Record<Lang, AskCopy> = {
     connect: 'Tractanda verbinden',
     copyAddress: 'MCP-Adresse kopieren',
     copyQuestion: 'Frage kopieren',
-    copied: 'Kopiert'
+    copied: 'Kopiert',
+    followupPlaceholder: 'Anschlussfrage stellen …',
+    followupButton: 'Fragen'
   },
   fr: {
     answer: 'Réponse',
@@ -114,7 +118,9 @@ export const askCopy: Record<Lang, AskCopy> = {
     connect: 'Connecter Tractanda',
     copyAddress: 'Copier l’adresse MCP',
     copyQuestion: 'Copier la question',
-    copied: 'Copié'
+    copied: 'Copié',
+    followupPlaceholder: 'Poser une question de suivi …',
+    followupButton: 'Demander'
   },
   it: {
     answer: 'Risposta',
@@ -160,7 +166,9 @@ export const askCopy: Record<Lang, AskCopy> = {
     connect: 'Collegare Tractanda',
     copyAddress: 'Copiare l’indirizzo MCP',
     copyQuestion: 'Copiare la domanda',
-    copied: 'Copiato'
+    copied: 'Copiato',
+    followupPlaceholder: 'Porre una domanda di approfondimento …',
+    followupButton: 'Chiedi'
   },
   en: {
     answer: 'Answer',
@@ -203,6 +211,8 @@ export const askCopy: Record<Lang, AskCopy> = {
     connect: 'Connect Tractanda',
     copyAddress: 'Copy the MCP address',
     copyQuestion: 'Copy the question',
-    copied: 'Copied'
+    copied: 'Copied',
+    followupPlaceholder: 'Ask a follow-up question …',
+    followupButton: 'Ask'
   }
 };

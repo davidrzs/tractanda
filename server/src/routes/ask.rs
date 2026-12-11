@@ -24,14 +24,17 @@ use tokio_stream::wrappers::ReceiverStream;
 use crate::AppState;
 use crate::ask::challenge::BITS;
 use crate::ask::run::{self, Event};
-use crate::ask::{self, Ask, Scope};
+use crate::ask::{self, Ask, Scope, Turn};
 use crate::usage::{bot_name, client_address};
 
 /// Characters a question may have.
 const MIN_CHARS: usize = 3;
 const MAX_CHARS: usize = 500;
+/// Previous rounds a follow-up may carry (at most 3 rounds in a row).
+const MAX_HISTORY_TURNS: usize = 2;
+const MAX_HISTORY_ANSWER_CHARS: usize = 1_500;
 /// Bytes a request body may have, and how long it may take to arrive.
-const MAX_BODY: usize = 8 * 1024;
+const MAX_BODY: usize = 12 * 1024;
 const BODY_TIME: Duration = Duration::from_secs(5);
 
 #[derive(Deserialize)]
@@ -41,6 +44,8 @@ struct Question {
     lang: Option<String>,
     #[serde(default)]
     commune: Option<i64>,
+    #[serde(default)]
+    history: Vec<Turn>,
     #[serde(default)]
     challenge: String,
     #[serde(default)]
@@ -173,6 +178,27 @@ pub async fn ask(State(state): State<AppState>, request: Request) -> Response {
     if chars > MAX_CHARS {
         return refused(StatusCode::BAD_REQUEST, "long", "the question is too long");
     }
+    if question.history.len() > MAX_HISTORY_TURNS {
+        return refused(
+            StatusCode::BAD_REQUEST,
+            "history",
+            "too many previous rounds",
+        );
+    }
+    let mut history = Vec::with_capacity(question.history.len());
+    for turn in question.history {
+        let q = turn.question.trim().to_string();
+        let a = turn.answer.trim().to_string();
+        let q_len = q.chars().count();
+        let a_len = a.chars().count();
+        if !(1..=MAX_CHARS).contains(&q_len) || !(1..=MAX_HISTORY_ANSWER_CHARS).contains(&a_len) {
+            return refused(StatusCode::BAD_REQUEST, "history", "invalid history turn");
+        }
+        history.push(Turn {
+            question: q,
+            answer: a,
+        });
+    }
     let lang = question
         .lang
         .filter(|l| matches!(l.as_str(), "de" | "fr" | "it" | "en"));
@@ -188,7 +214,11 @@ pub async fn ask(State(state): State<AppState>, request: Request) -> Response {
             }
             Err(error) => {
                 tracing::warn!(%error, bfs_id, "ask: commune lookup failed");
-                return refused(StatusCode::INTERNAL_SERVER_ERROR, "broken", "database error");
+                return refused(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "broken",
+                    "database error",
+                );
             }
         },
         None => None,
@@ -212,7 +242,7 @@ pub async fn ask(State(state): State<AppState>, request: Request) -> Response {
         );
     }
     // an example search answered lately: given again, free, counted in memory only
-    if Ask::is_example(&text, commune_id) {
+    if history.is_empty() && Ask::is_example(&text, commune_id) {
         match ask
             .store
             .cached(&ask.kept_key(&text, commune_id), lang.as_deref())
@@ -262,7 +292,7 @@ pub async fn ask(State(state): State<AppState>, request: Request) -> Response {
     let (events, receiver) = mpsc::channel(32);
     tokio::spawn(async move {
         let _permit = permit;
-        run::answer(ask, text, lang, commune, events).await;
+        run::answer(ask, text, lang, commune, history, events).await;
     });
     stream(ReceiverStream::new(receiver))
 }
@@ -278,7 +308,11 @@ fn replay(answer: String, steps: Value) -> Response {
             args: step["args"].clone(),
         })
         .collect();
-    events.push(Event::Answer(answer));
+    let (body, followups) = run::split_followups(&answer);
+    events.push(Event::Answer(body));
+    if !followups.is_empty() {
+        events.push(Event::Followups(followups));
+    }
     events.push(Event::End("answered"));
     stream(tokio_stream::iter(events))
 }
@@ -306,6 +340,9 @@ fn sse(event: Event) -> SseEvent {
         Event::Answer(text) => SseEvent::default()
             .event("answer")
             .data(json!({"text": text}).to_string()),
+        Event::Followups(questions) => SseEvent::default()
+            .event("followups")
+            .data(json!({"questions": questions}).to_string()),
         Event::End(outcome) => SseEvent::default()
             .event("end")
             .data(json!({"outcome": outcome}).to_string()),

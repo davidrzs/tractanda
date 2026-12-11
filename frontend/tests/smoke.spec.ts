@@ -41,9 +41,10 @@ test('map, commune navigation, document list, original sources and language cont
   // the commune page opens on its overview; the documents have their own tab
   await page.getByRole('link', { name: 'Dokumente', exact: true }).click();
   await expect(page).toHaveURL(/\/de\/gemeinden\/121\/dokumente$/);
+  // a full link on the server's PUBLIC_URL, at the commune's address
   await expect(page.locator('.document-row .text-link').first()).toHaveAttribute(
     'href',
-    /^\/original\/[0-9a-f]{64}\?commune=121$/
+    /^https?:\/\/[^/]+\/original\/[0-9a-f]{64}\?commune=121$/
   );
   // the first section type with files narrows the list and goes into the URL
   const section = page.getByLabel('Teil', { exact: true });
@@ -94,13 +95,13 @@ test('a canton lists its communes and is linked from the start and commune pages
   await page.goto('/de/gemeinden/121');
   // the commune page keeps the server's title, as search engines index it after the app ran
   await expect(page).toHaveTitle(
-    'Wetzikon: Protokolle, Traktanden und Budgets der Gemeinde — Tractanda'
+    'Wetzikon: Protokolle, Budgets und Finanzen der Gemeinde — Tractanda'
   );
-  await page.getByRole('link', { name: 'Kanton Zürich' }).click();
+  await page.getByRole('link', { name: 'Kanton Zürich', exact: true }).click();
   await expect(page).toHaveURL(/\/de\/kantone\/zh$/);
   await expect(page.getByRole('heading', { name: 'Kanton Zürich', level: 1 })).toBeVisible();
   await expect(page).toHaveTitle(
-    'Kanton Zürich: Protokolle, Traktanden und Budgets der Gemeinden — Tractanda'
+    'Kanton Zürich: Protokolle, Budgets und Finanzen der Gemeinden — Tractanda'
   );
   await expect(page.locator('.canton-count')).toContainText('Gemeinden mit gesammelten Dokumenten');
   await expect(page.locator('.communes-list a[href="/de/gemeinden/121"]')).toContainText(

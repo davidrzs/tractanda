@@ -22,6 +22,10 @@ pub fn router() -> Router<AppState> {
         .route("/api/communes", get(communes::list))
         .route("/api/communes/{bfs_id}", get(communes::detail))
         .route("/api/communes/{bfs_id}/finances", get(communes::finances))
+        .route(
+            "/api/cantons/{code}/finances",
+            get(communes::canton_finances),
+        )
         .route("/api/register", get(communes::register))
         .route("/api/documents", get(documents::list))
         .route("/api/documents/{sha256}", get(documents::get))
@@ -60,6 +64,12 @@ pub fn router() -> Router<AppState> {
                 &format!("{base}/gemeinden/{{id}}"),
                 get(move |State(s): State<AppState>, Path(id): Path<String>| {
                     pages::commune(s, lang, id)
+                }),
+            )
+            .route(
+                &format!("{base}/gemeinden/{{id}}/feed.xml"),
+                get(move |State(s): State<AppState>, Path(id): Path<String>| {
+                    pages::commune_feed(s, lang, id)
                 }),
             )
             .route(

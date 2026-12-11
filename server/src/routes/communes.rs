@@ -6,7 +6,7 @@ use axum::extract::State;
 use crate::AppState;
 use crate::db::communes;
 use crate::error::{ApiError, ApiResult, Path};
-use crate::models::{Commune, CommuneDetail, Finances, RegisterEntry};
+use crate::models::{CantonFinances, Commune, CommuneDetail, Finances, RegisterEntry};
 
 pub async fn list(State(state): State<AppState>) -> ApiResult<Vec<Commune>> {
     Ok(Json(communes::list(&state.db).await?))
@@ -30,6 +30,16 @@ pub async fn finances(
         .await?
         .map(Json)
         .ok_or_else(|| ApiError::not_found("commune not found"))
+}
+
+pub async fn canton_finances(
+    State(state): State<AppState>,
+    Path(code): Path<String>,
+) -> ApiResult<CantonFinances> {
+    communes::canton_finances(&state.db, &code)
+        .await?
+        .map(Json)
+        .ok_or_else(|| ApiError::not_found("canton not found"))
 }
 
 pub async fn register(State(state): State<AppState>) -> ApiResult<Vec<RegisterEntry>> {

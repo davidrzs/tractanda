@@ -4,7 +4,10 @@
 export type AskEvent =
   | { kind: 'step'; tool: string; args: Record<string, unknown> }
   | { kind: 'answer'; text: string }
+  | { kind: 'followups'; questions: string[] }
   | { kind: 'end'; outcome: string };
+
+export type Turn = { question: string; answer: string };
 
 /** Why a question was not taken: a refusal code of the server, or `broken`. */
 export class Refused extends Error {
@@ -66,7 +69,8 @@ export async function ask(
   solved: { challenge: string; solution: string },
   onEvent: (event: AskEvent) => void,
   signal?: AbortSignal,
-  commune?: number
+  commune?: number,
+  history?: Turn[]
 ): Promise<void> {
   let response: Response;
   try {
@@ -77,6 +81,7 @@ export async function ask(
         question,
         lang,
         ...(commune !== undefined ? { commune } : {}),
+        ...(history?.length ? { history } : {}),
         ...solved
       }),
       signal
@@ -114,6 +119,11 @@ function parse(block: string): AskEvent | null {
     const value = JSON.parse(data);
     if (name === 'step') return { kind: 'step', tool: value.tool, args: value.args ?? {} };
     if (name === 'answer') return { kind: 'answer', text: value.text };
+    if (name === 'followups' && Array.isArray(value.questions))
+      return {
+        kind: 'followups',
+        questions: value.questions.filter((q: unknown): q is string => typeof q === 'string')
+      };
     if (name === 'end') return { kind: 'end', outcome: value.outcome };
   } catch {
     return null;

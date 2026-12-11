@@ -54,6 +54,15 @@ type Texts = {
   dataLink: string;
   /** The tabs under the commune's head. */
   tabs: { label: string; overview: string; documents: string; finances: string };
+  /** Example questions offered under the commune search field (also cached in server/src/ask/mod.rs). */
+  examples: string;
+  exampleQueries: [string, string, string];
+  latestDocuments: string;
+  allDocuments: string;
+  briefHeading: string;
+  briefStatus: string;
+  briefQuestions: string;
+  briefAskMore: string;
 };
 
 export const commune: Record<Lang, Texts> = {
@@ -148,7 +157,19 @@ export const commune: Record<Lang, Texts> = {
       overview: 'Überblick',
       documents: 'Dokumente',
       finances: 'Finanzen'
-    }
+    },
+    examples: 'Zum Beispiel:',
+    exampleQueries: [
+      'Was wurde zuletzt beschlossen?',
+      'Grösste Kredite und Investitionen',
+      'Steuerfuss und Budget'
+    ],
+    latestDocuments: 'Neueste Dokumente',
+    allDocuments: 'Alle {count} Dokumente ansehen',
+    briefHeading: 'Aktuelle Entscheide im Überblick',
+    briefStatus: 'Maschinell zusammengefasst · Quellen prüfen',
+    briefQuestions: 'Häufige Fragen aus den Dokumenten',
+    briefAskMore: 'Im Archiv weiterfragen'
   },
   fr: {
     path: 'Fil d’Ariane',
@@ -242,7 +263,19 @@ export const commune: Record<Lang, Texts> = {
       overview: 'Aperçu',
       documents: 'Documents',
       finances: 'Finances'
-    }
+    },
+    examples: 'Par exemple :',
+    exampleQueries: [
+      'Qu’a-t-il été décidé récemment ?',
+      'Principaux crédits et investissements',
+      'Taux d’imposition et budget'
+    ],
+    latestDocuments: 'Documents récents',
+    allDocuments: 'Voir tous les {count} documents',
+    briefHeading: 'Décisions récentes en bref',
+    briefStatus: 'Résumés générés par machine · vérifiez les sources',
+    briefQuestions: 'Questions clés issues des documents',
+    briefAskMore: 'Approfondir dans les archives'
   },
   it: {
     path: 'Percorso',
@@ -335,7 +368,19 @@ export const commune: Record<Lang, Texts> = {
       overview: 'Panoramica',
       documents: 'Documenti',
       finances: 'Finanze'
-    }
+    },
+    examples: 'Per esempio:',
+    exampleQueries: [
+      'Cosa è stato deciso di recente?',
+      'Maggiori crediti e investimenti',
+      'Moltiplicatore d’imposta e bilancio'
+    ],
+    latestDocuments: 'Documenti recenti',
+    allDocuments: 'Vedi tutti i {count} documenti',
+    briefHeading: 'Decisioni recenti in breve',
+    briefStatus: 'Riassunti generati automaticamente · verificate le fonti',
+    briefQuestions: 'Domande chiave dai documenti',
+    briefAskMore: 'Approfondisci nell’archivio'
   },
   en: {
     path: 'Breadcrumb',
@@ -428,7 +473,19 @@ export const commune: Record<Lang, Texts> = {
       overview: 'Overview',
       documents: 'Documents',
       finances: 'Finances'
-    }
+    },
+    examples: 'For example:',
+    exampleQueries: [
+      'What was decided most recently?',
+      'Largest credits and investments',
+      'Tax rate and budget'
+    ],
+    latestDocuments: 'Latest documents',
+    allDocuments: 'View all {count} documents',
+    briefHeading: 'Recent decisions at a glance',
+    briefStatus: 'Machine-summarised · verify linked sources',
+    briefQuestions: 'Key questions from the documents',
+    briefAskMore: 'Ask further in the archive'
   }
 };
 

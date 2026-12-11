@@ -136,6 +136,7 @@ def test_build_writes_the_serving_database_from_scratch(tmp_path, monkeypatch):
         "downloads": 2,
         "finance_values": 0,
         "finance_years": 0,
+        "commune_briefs": 0,
     }
     assert build.run(serving, main, process) == counts  # a rebuild replaces, never appends
     assert not (tmp_path / "serving.db.tmp").exists()

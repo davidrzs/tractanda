@@ -61,6 +61,31 @@ export type CommuneDetail = {
   register: RegisterEntry | null;
   access: Access[];
   holdings: Holding[];
+  brief?: CommuneBrief | null;
+};
+export type BriefCard = {
+  status: string;
+  tone: 'positive' | 'negative' | 'neutral' | 'alert' | string;
+  metric: string;
+  title: string;
+  text: string;
+  sha256: string;
+  page: number;
+  citation_label: string;
+};
+export type BriefQuestion = {
+  question: string;
+  answer: string;
+  sha256: string;
+  page: number;
+  citation_label: string;
+};
+export type CommuneBrief = {
+  language: string;
+  run_id: string;
+  created_at: string;
+  cards: BriefCard[];
+  questions: BriefQuestion[];
 };
 // a commune's holdings per year and section family; newest year first. `documents`: documents
 // with a section of the family (a document can count for several families). `pages`: the pages of

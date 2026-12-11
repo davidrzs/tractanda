@@ -3,8 +3,10 @@
   import Map from '$lib/Map.svelte';
   import { Button } from '$lib/components/ui/button';
   import { Input } from '$lib/components/ui/input';
+  import { askCopy } from '$lib/copy/ask';
   import { commune as texts, count } from '$lib/copy/commune';
   import { copy, href, label, when, type Lang } from '$lib/i18n';
+  import { goto } from '$app/navigation';
   import { page } from '$app/state';
   import Search from '@lucide/svelte/icons/search';
   let { data, children } = $props();
@@ -47,6 +49,29 @@
       ...(c.finance_figures ? [{ to: `${base}/finanzen`, label: k.tabs.finances }] : [])
     ].map((tab) => ({ ...tab, current: page.url.pathname.replace(/\/$/, '') === tab.to }))
   );
+
+  let q = $state('');
+  let quickQuestions = $derived(
+    c.brief?.questions?.length
+      ? c.brief.questions.slice(0, 3).map((item) => item.question)
+      : k.exampleQueries
+  );
+  const searchHref = (words: string) => {
+    const params = new URLSearchParams({ commune: String(c.bfs_id) });
+    if (words) params.set('q', words);
+    return `${href('/suche', lang)}?${params}`;
+  };
+  function search(e: SubmitEvent) {
+    e.preventDefault();
+    const words = q.trim();
+    if (!words) return;
+    goto(searchHref(words), { state: { ask: true } });
+  }
+  function searchExample(e: MouseEvent, words: string) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+    e.preventDefault();
+    goto(searchHref(words), { state: { ask: true } });
+  }
 </script>
 
 <svelte:head><title>{k.title.replace('{name}', c.name)} — Tractanda</title></svelte:head>
@@ -105,29 +130,52 @@
         </div>{/if}
       <!-- the search page's full-text search, filtered to this commune -->
       {#if c.documents}<form
-          class="text-search mt-6 flex max-w-2xl flex-col gap-2 sm:flex-row"
+          class="text-search mt-6 max-w-2xl"
           method="GET"
           action={href('/suche', lang)}
           role="search"
+          onsubmit={search}
         >
-          <div class="relative flex-1">
-            <label for="commune-text-search" class="sr-only">{t.communeSearch}</label>
-            <Search
-              class="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              id="commune-text-search"
-              name="q"
-              type="search"
-              required
-              maxlength={500}
-              placeholder={k.searchPlaceholder.replace('{name}', c.name)}
-              class="h-11 bg-background pr-3 pl-11 text-base md:text-base"
-            />
+          <div class="flex flex-col gap-2 sm:flex-row">
+            <div class="relative flex-1">
+              <label for="commune-text-search" class="sr-only">{t.communeSearch}</label>
+              <Search
+                class="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                id="commune-text-search"
+                name="q"
+                type="search"
+                required
+                maxlength={500}
+                bind:value={q}
+                placeholder={k.searchPlaceholder.replace('{name}', c.name)}
+                class="h-11 bg-background pr-3 pl-11 text-base md:text-base"
+              />
+            </div>
+            <input type="hidden" name="commune" value={c.bfs_id} />
+            <Button type="submit" class="h-11 px-6">{t.searchButton}</Button>
           </div>
-          <input type="hidden" name="commune" value={c.bfs_id} />
-          <Button type="submit" class="h-11 px-6">{t.searchButton}</Button>
+          <p
+            class="commune-examples mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm text-muted-foreground"
+          >
+            <span>{k.examples}</span>
+            {#each quickQuestions as example (example)}<a
+                href={searchHref(example)}
+                onclick={(e) => searchExample(e, example)}
+                class="rounded-md border border-border bg-white px-2.5 py-1 text-xs font-medium text-zinc-800 transition-colors hover:border-zinc-400 hover:bg-zinc-50 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >{example}</a
+              >{/each}
+          </p>
+          <p class="ask-notice mt-2 text-xs leading-5 text-muted-foreground">
+            {askCopy[lang].notice}
+            <a
+              href={href('/datenschutz', lang)}
+              class="rounded-sm text-zinc-700 underline decoration-zinc-300 underline-offset-4 hover:decoration-zinc-900"
+              >{askCopy[lang].privacy}</a
+            >
+          </p>
         </form>{/if}
     </div>
     <div class="lg:col-span-4">

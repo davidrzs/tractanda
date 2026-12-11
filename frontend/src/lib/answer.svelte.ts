@@ -26,7 +26,8 @@ export class Answer {
 
   constructor(
     readonly question: string,
-    readonly lang: string
+    readonly lang: string,
+    readonly commune?: number
   ) {}
 
   async run() {
@@ -46,7 +47,8 @@ export class Answer {
           } else if (event.kind === 'answer') this.text = event.text;
           else if (event.outcome !== 'answered') this.problem = event.outcome;
         },
-        signal
+        signal,
+        this.commune
       );
       if (!this.text && !this.problem) this.problem = 'failed';
       this.status = 'done';
@@ -81,17 +83,20 @@ export class Answer {
 const kept: Answer[] = [];
 const KEEP = 10;
 
-function find(question: string, lang: string): Answer | undefined {
-  return kept.find((a) => a.question === question && a.lang === lang && !a.stopped);
+function find(question: string, lang: string, commune?: number): Answer | undefined {
+  return kept.find(
+    (a) => a.question === question && a.lang === lang && a.commune === commune && !a.stopped
+  );
 }
 
-/** The answer to `question` in `lang`: the one already asked in this visit, or a new run. */
-export function answerFor(question: string, lang: string): Answer {
-  const found = find(question, lang);
+/** The answer to `question` in `lang` (optionally scoped to `commune`): the one already asked in
+ * this visit, or a new run. */
+export function answerFor(question: string, lang: string, commune?: number): Answer {
+  const found = find(question, lang, commune);
   if (found && found.status !== 'none' && found.status !== 'checking') return found;
   // a question still being answered when another is asked is given up
   for (const a of kept) if (a.status === 'preparing' || a.status === 'searching') a.stop();
-  const answer = new Answer(question, lang);
+  const answer = new Answer(question, lang, commune);
   kept.push(answer);
   if (kept.length > KEEP) kept.shift();
   void answer.run();
@@ -99,10 +104,10 @@ export function answerFor(question: string, lang: string): Answer {
 }
 
 /** For a search page opened from outside: the answer of this visit, or an offer to ask. */
-export function offer(question: string, lang: string): Answer {
-  const found = find(question, lang);
+export function offer(question: string, lang: string, commune?: number): Answer {
+  const found = find(question, lang, commune);
   if (found) return found;
-  const answer = new Answer(question, lang);
+  const answer = new Answer(question, lang, commune);
   answer.status = 'checking';
   void answer.check();
   return answer;

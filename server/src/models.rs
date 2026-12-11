@@ -47,6 +47,48 @@ pub struct CommuneDetail {
     /// Documents per year and section family, newest year first.
     #[sqlx(skip)]
     pub holdings: Vec<Holding>,
+    /// Machine-written overview cards and questions (`opencommune brief`), when available.
+    #[sqlx(skip)]
+    pub brief: Option<CommuneBrief>,
+}
+
+/// Machine-written overview of a commune's recent documents: scannable decision cards and
+/// grounded questions (`opencommune brief`). No person has checked them.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct CommuneBrief {
+    /// Language of the cards and questions (`de`, `fr` or `it`).
+    pub language: String,
+    pub run_id: String,
+    pub created_at: String,
+    pub cards: Vec<BriefCard>,
+    pub questions: Vec<BriefQuestion>,
+}
+
+/// One scannable decision or finance card on a commune's overview.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct BriefCard {
+    pub status: String,
+    /// `positive`, `negative`, `neutral` or `alert`.
+    pub tone: String,
+    pub metric: String,
+    pub title: String,
+    pub text: String,
+    pub sha256: String,
+    pub page: i64,
+    pub citation_label: String,
+}
+
+/// One commune-specific question with a grounded short answer.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct BriefQuestion {
+    pub question: String,
+    pub answer: String,
+    pub sha256: String,
+    pub page: i64,
+    pub citation_label: String,
 }
 
 /// A commune's documents about a year with a section of a family. `pages` and

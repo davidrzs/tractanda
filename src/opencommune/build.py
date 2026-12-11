@@ -26,6 +26,7 @@ from importlib.resources import files
 from pathlib import Path
 
 from . import release
+from .brief import build as brief_build
 from .classify import record as records
 from .classify.render import pages_to_send
 from .communes import load_communes
@@ -76,6 +77,7 @@ TABLES = (
     "downloads",
     "finance_values",
     "finance_years",
+    "commune_briefs",
 )
 
 
@@ -121,6 +123,7 @@ def run(serving_path: Path, database_path: Path, process_path: Path) -> dict[str
                 _register(db, register)
                 _history(db, first_seen)
                 finance_build.write(db, process_path)
+                brief_build.write(db, process_path)
                 # The title index reads `documents` (serving.sql), so it comes last.
                 db.execute("INSERT INTO documents_fts (documents_fts) VALUES ('rebuild')")
             counts = {t: db.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in TABLES}

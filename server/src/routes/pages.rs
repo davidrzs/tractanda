@@ -318,6 +318,42 @@ pub async fn commune(state: AppState, lang: Lang, id: String) -> Result<Response
             escape(w.website)
         ));
     }
+    if let Some(brief) = crate::db::communes::brief_for(&state.db, c.bfs_id).await? {
+        if !brief.cards.is_empty() {
+            facts.push_str("<ul>");
+            for card in &brief.cards {
+                facts.push_str(&format!(
+                    "<li><strong>{} — {} ({})</strong>: {} (<a href=\"{}/original/{}?commune={}&amp;page={}\" rel=\"nofollow\">{}</a>)</li>",
+                    escape(&card.metric),
+                    escape(&card.title),
+                    escape(&card.status),
+                    escape(&card.text),
+                    escape(&state.site.public_url),
+                    escape(&card.sha256),
+                    c.bfs_id,
+                    card.page,
+                    escape(&card.citation_label)
+                ));
+            }
+            facts.push_str("</ul>");
+        }
+        if !brief.questions.is_empty() {
+            facts.push_str("<dl>");
+            for q in &brief.questions {
+                facts.push_str(&format!(
+                    "<dt>{}</dt><dd>{} (<a href=\"{}/original/{}?commune={}&amp;page={}\" rel=\"nofollow\">{}</a>)</dd>",
+                    escape(&q.question),
+                    escape(&q.answer),
+                    escape(&state.site.public_url),
+                    escape(&q.sha256),
+                    c.bfs_id,
+                    q.page,
+                    escape(&q.citation_label)
+                ));
+            }
+            facts.push_str("</dl>");
+        }
+    }
     if !documents.facets.years.is_empty() {
         let years: Vec<String> = documents
             .facets

@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     # Defaults to DATA_DIR/scratch, and the databases then stay in DATA_DIR.
     scratch_dir: Path | None = None
     openai_api_key: SecretStr | None = None
+    swissai_research_api_key: SecretStr | None = None
 
     @property
     def ua(self) -> str:

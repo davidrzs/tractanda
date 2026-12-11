@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use sqlx::{QueryBuilder, Sqlite, SqlitePool};
 
 use crate::models::{
-    BriefCommune, CantonCount, Commune, CommuneDetail, Finances, Publication, RegisterEntry,
-    RegisterRow,
+    BriefCard, BriefCommune, BriefQuestion, CantonCount, Commune, CommuneBrief, CommuneDetail,
+    Finances, Publication, RegisterEntry, RegisterRow,
 };
 
 /// Every commune of the archive, by canton and name, with its number of documents and its
@@ -21,6 +21,14 @@ pub async fn list(pool: &SqlitePool) -> sqlx::Result<Vec<Commune>> {
     )
     .fetch_all(pool)
     .await
+}
+
+/// Name and canton of one commune, for scoping a chatbot question to it.
+pub async fn name_canton(pool: &SqlitePool, bfs_id: i64) -> sqlx::Result<Option<(String, String)>> {
+    sqlx::query_as("SELECT name, canton FROM communes WHERE bfs_id = ?")
+        .bind(bfs_id)
+        .fetch_optional(pool)
+        .await
 }
 
 /// The MCP tool `list_communes` with a filter: the communes of `canton`, or whose name contains
@@ -143,7 +151,49 @@ pub async fn detail(pool: &SqlitePool, bfs_id: i64) -> sqlx::Result<Option<Commu
     .bind(bfs_id)
     .fetch_all(pool)
     .await?;
+    commune.brief = brief_for(pool, bfs_id).await?;
     Ok(Some(commune))
+}
+
+#[derive(serde::Deserialize)]
+struct BriefPayload {
+    #[serde(default)]
+    cards: Vec<BriefCard>,
+    #[serde(default)]
+    questions: Vec<BriefQuestion>,
+}
+
+/// Machine-written overview cards and questions for one commune, if present in this build.
+pub async fn brief_for(pool: &SqlitePool, bfs_id: i64) -> sqlx::Result<Option<CommuneBrief>> {
+    let has_table: Option<(i64,)> =
+        sqlx::query_as("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'commune_briefs'")
+            .fetch_optional(pool)
+            .await?;
+    if has_table.is_none() {
+        return Ok(None);
+    }
+    let row: Option<(String, String, String, String)> = sqlx::query_as(
+        "SELECT language, payload, run_id, created_at FROM commune_briefs WHERE bfs_id = ?",
+    )
+    .bind(bfs_id)
+    .fetch_optional(pool)
+    .await?;
+    let Some((language, payload, run_id, created_at)) = row else {
+        return Ok(None);
+    };
+    let Ok(parsed) = serde_json::from_str::<BriefPayload>(&payload) else {
+        return Ok(None);
+    };
+    if parsed.cards.is_empty() && parsed.questions.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(CommuneBrief {
+        language,
+        run_id,
+        created_at,
+        cards: parsed.cards,
+        questions: parsed.questions,
+    }))
 }
 
 /// Every commune of the register with its publications.

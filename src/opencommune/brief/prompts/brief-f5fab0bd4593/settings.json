@@ -1,0 +1,8 @@
+{
+  "model": "CSCS-Inference/deepseek-ai/DeepSeek-V4.1-Flash-1017",
+  "base_url": "https://api.swissai.svc.cscs.ch/v1",
+  "store": false,
+  "max_docs": 20,
+  "max_pages_per_doc": 15,
+  "max_chars": 180000
+}

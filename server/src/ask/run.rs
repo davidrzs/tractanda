@@ -14,7 +14,7 @@ use rig_core::effect::{EffectId, EffectKind};
 use serde_json::{Map, Value, json};
 use tokio::sync::mpsc;
 
-use super::Ask;
+use super::{Ask, Scope};
 use super::store::Entry;
 
 /// Model calls per question.
@@ -310,6 +310,7 @@ pub async fn answer(
     ask: Arc<Ask>,
     question: String,
     lang: Option<String>,
+    commune: Option<Scope>,
     events: mpsc::Sender<Event>,
 ) {
     let tally = Arc::new(Mutex::new(Tally::default()));
@@ -322,7 +323,7 @@ pub async fn answer(
     let run = ask
         .agent
         .prompt(question.clone())
-        .preamble(super::prompt_for(lang.as_deref()))
+        .preamble(super::prompt_for(lang.as_deref(), commune.as_ref()))
         .add_hook(guard)
         .max_turns(MAX_TURNS);
     let result = tokio::select! {
@@ -374,11 +375,17 @@ pub async fn answer(
     }
     let _ = events.send(Event::End(outcome)).await;
     let steps = Value::Array(tally.steps);
+    let commune_id = commune.as_ref().map(|c| c.bfs_id);
     if let Some(text) = &answer
-        && Ask::is_example(&question)
+        && Ask::is_example(&question, commune_id)
         && let Err(error) = ask
             .store
-            .remember(&ask.kept_key(&question), lang.as_deref(), text, &steps)
+            .remember(
+                &ask.kept_key(&question, commune_id),
+                lang.as_deref(),
+                text,
+                &steps,
+            )
             .await
     {
         tracing::warn!(%error, "ask: the answer could not be kept for others");

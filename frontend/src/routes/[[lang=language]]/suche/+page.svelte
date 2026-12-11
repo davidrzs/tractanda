@@ -18,12 +18,19 @@
   // (answer.svelte.ts).
   let answer = $state<Answer | null>(null);
   let question = $derived(data.filters.q.trim());
+  let commune = $derived(
+    /^\d+$/.test(data.filters.commune) ? Number(data.filters.commune) : undefined
+  );
   let askable = $derived(question.length >= 3 && question.length <= 500);
   $effect(() => {
-    answer = !askable ? null : page.state.ask ? answerFor(question, lang) : offer(question, lang);
+    answer = !askable
+      ? null
+      : page.state.ask
+        ? answerFor(question, lang, commune)
+        : offer(question, lang, commune);
   });
   function ask() {
-    if (askable) answer = answerFor(question, lang);
+    if (askable) answer = answerFor(question, lang, commune);
   }
   // When the visitor's words find nothing (a whole question usually does not), the list shows the
   // first full-text search the answer made, with a link back to the exact words.

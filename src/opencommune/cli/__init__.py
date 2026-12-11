@@ -11,7 +11,7 @@ import logging
 
 import typer
 
-from . import classify, configuration, crawl, database, finance, privacy, text
+from . import brief, classify, configuration, crawl, database, finance, privacy, text
 
 app = typer.Typer(
     no_args_is_help=True, add_completion=False, help="Tractanda crawler and database build."
@@ -34,3 +34,4 @@ app.add_typer(classify.app, name="classify")
 app.add_typer(text.app, name="text")
 app.add_typer(privacy.app, name="privacy")
 app.add_typer(finance.app, name="finance")
+app.add_typer(brief.app, name="brief")

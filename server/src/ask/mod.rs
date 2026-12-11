@@ -39,6 +39,10 @@ const PROMPT: &str = include_str!("prompt.md");
 /// Added to the prompt with the site's language, for input whose language is unclear (a keyword).
 const LANGUAGE_HINT: &str = "The visitor uses the site in {language}. When the question's \
 language is unclear, for example a single keyword, answer in {language}.";
+/// Added to the prompt when the visitor is searching within one commune.
+const COMMUNE_HINT: &str = "The visitor is searching within {name} ({canton}, BFS {bfs_id}). \
+Restrict searches and the answer to this commune, passing commune={bfs_id} directly without \
+calling list_communes.";
 /// Output tokens per model call, thinking included.
 const MAX_TOKENS: u64 = 4000;
 /// Questions answered at once; the next one is told to try again shortly.
@@ -73,6 +77,30 @@ pub const EXAMPLES: [&str; 16] = [
     "Qual è il moltiplicatore d’imposta di Bellinzona per il 2026?",
     "Which municipalities in canton Bern discussed Tempo 30?",
 ];
+/// The example questions offered on every commune page (`frontend/src/lib/copy/commune.ts`):
+/// kept and given again per commune and language, without any visitor input in the cache.
+pub const COMMUNE_EXAMPLES: [&str; 12] = [
+    "Was wurde zuletzt beschlossen?",
+    "Grösste Kredite und Investitionen",
+    "Steuerfuss und Budget",
+    "Qu’a-t-il été décidé récemment ?",
+    "Principaux crédits et investissements",
+    "Taux d’imposition et budget",
+    "Cosa è stato deciso di recente?",
+    "Maggiori crediti e investimenti",
+    "Moltiplicatore d’imposta e bilancio",
+    "What was decided most recently?",
+    "Largest credits and investments",
+    "Tax rate and budget",
+];
+
+/// A commune a question is scoped to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Scope {
+    pub bfs_id: i64,
+    pub name: String,
+    pub canton: String,
+}
 /// A call cut off before it answered is counted with this many output tokens, and as its first
 /// call with this many input tokens (the prompt, the tools and the question).
 const CUT_OUTPUT: u64 = 1_000;
@@ -229,10 +257,14 @@ impl Ask {
         }))
     }
 
-    /// The key an answer to `question` is kept under: its `cache_key` with the prompt version, so
-    /// that a new prompt, model or limit gives new answers rather than old ones.
-    pub fn kept_key(&self, question: &str) -> String {
-        format!("{}:{}", self.prompt_version, cache_key(question))
+    /// The key an answer to `question` is kept under: its `cache_key` with the prompt version (and
+    /// the commune's BFS number when scoped to one), so that a new prompt, model or limit gives
+    /// new answers rather than old ones.
+    pub fn kept_key(&self, question: &str, commune: Option<i64>) -> String {
+        match commune {
+            Some(bfs_id) => format!("{}:c{bfs_id}:{}", self.prompt_version, cache_key(question)),
+            None => format!("{}:{}", self.prompt_version, cache_key(question)),
+        }
     }
 
     /// Pause answers for `PAUSE`: the provider refused for want of credit or a spend limit.
@@ -275,10 +307,16 @@ impl Ask {
         }
     }
 
-    /// Whether `question` is one of the start page's examples (`EXAMPLES`).
-    pub fn is_example(question: &str) -> bool {
+    /// Whether `question` is one of the site's fixed examples (`EXAMPLES` nationwide, or
+    /// `COMMUNE_EXAMPLES` when scoped to a commune).
+    pub fn is_example(question: &str, commune: Option<i64>) -> bool {
         let key = cache_key(question);
-        EXAMPLES.iter().any(|example| cache_key(example) == key)
+        let list: &[&str] = if commune.is_some() {
+            &COMMUNE_EXAMPLES
+        } else {
+            &EXAMPLES
+        };
+        list.iter().any(|example| cache_key(example) == key)
     }
 
     /// Dollars spent today.
@@ -336,6 +374,7 @@ fn prompt_version(settings: &Settings) -> String {
     for part in [
         PROMPT,
         LANGUAGE_HINT,
+        COMMUNE_HINT,
         &settings.model,
         &settings.effort,
         &MAX_TOKENS.to_string(),
@@ -393,19 +432,33 @@ pub fn cache_key(question: &str) -> String {
         .to_string()
 }
 
-/// The system prompt for a question asked on the site in `lang` (de, fr, it or en).
-fn prompt_for(lang: Option<&str>) -> String {
+/// The system prompt for a question asked on the site in `lang` (de, fr, it or en), optionally
+/// scoped to one commune.
+fn prompt_for(lang: Option<&str>, commune: Option<&Scope>) -> String {
+    let mut out = PROMPT.to_string();
     let language = match lang {
-        Some("de") => "German",
-        Some("fr") => "French",
-        Some("it") => "Italian",
-        Some("en") => "English",
-        _ => return PROMPT.to_string(),
+        Some("de") => Some("German"),
+        Some("fr") => Some("French"),
+        Some("it") => Some("Italian"),
+        Some("en") => Some("English"),
+        _ => None,
     };
-    format!(
-        "{PROMPT}\n{}\n",
-        LANGUAGE_HINT.replace("{language}", language)
-    )
+    if let Some(language) = language {
+        out.push('\n');
+        out.push_str(&LANGUAGE_HINT.replace("{language}", language));
+        out.push('\n');
+    }
+    if let Some(scope) = commune {
+        out.push('\n');
+        out.push_str(
+            &COMMUNE_HINT
+                .replace("{name}", &scope.name)
+                .replace("{canton}", &scope.canton)
+                .replace("{bfs_id}", &scope.bfs_id.to_string()),
+        );
+        out.push('\n');
+    }
+    out
 }
 
 /// Seconds since the Unix epoch.
@@ -480,10 +533,35 @@ mod tests {
         }
         assert_eq!(offered.len(), 20);
         for example in &offered {
-            assert!(super::Ask::is_example(example), "{example}");
+            assert!(super::Ask::is_example(example, None), "{example}");
         }
-        assert!(super::Ask::is_example("tempo 30"));
-        assert!(!super::Ask::is_example("Tempo 30 in Bern"));
+        assert!(super::Ask::is_example("tempo 30", None));
+        assert!(!super::Ask::is_example("Tempo 30 in Bern", None));
+        assert!(!super::Ask::is_example("Tempo 30", Some(261)));
+    }
+
+    #[test]
+    fn the_commune_examples_are_the_commune_pages() {
+        let commune = include_str!("../../../frontend/src/lib/copy/commune.ts");
+        let mut offered = Vec::new();
+        let mut rest = commune;
+        while let Some((_, after)) = rest.split_once("exampleQueries: [") {
+            let (block, tail) = after.split_once(']').expect("closing bracket");
+            if block.contains('\'') {
+                for part in block.split('\'') {
+                    let trimmed = part.trim();
+                    if !trimmed.is_empty() && !trimmed.starts_with(',') {
+                        offered.push(trimmed.to_string());
+                    }
+                }
+            }
+            rest = tail;
+        }
+        assert_eq!(offered.len(), 12);
+        for example in &offered {
+            assert!(super::Ask::is_example(example, Some(261)), "{example}");
+            assert!(!super::Ask::is_example(example, None), "{example}");
+        }
     }
 
     #[test]
@@ -497,12 +575,23 @@ mod tests {
     }
 
     #[test]
-    fn the_site_language_is_the_fallback_for_an_unclear_question() {
-        assert_eq!(super::prompt_for(None), super::PROMPT);
-        assert_eq!(super::prompt_for(Some("xx")), super::PROMPT);
-        let french = super::prompt_for(Some("fr"));
+    fn the_site_language_and_commune_enter_the_prompt() {
+        assert_eq!(super::prompt_for(None, None), super::PROMPT);
+        assert_eq!(super::prompt_for(Some("xx"), None), super::PROMPT);
+        let french = super::prompt_for(Some("fr"), None);
         assert!(french.starts_with(super::PROMPT));
         assert!(french.contains("uses the site in French"));
+        let scoped = super::prompt_for(
+            Some("de"),
+            Some(&super::Scope {
+                bfs_id: 261,
+                name: "Zürich".into(),
+                canton: "ZH".into(),
+            }),
+        );
+        assert!(scoped.contains("uses the site in German"));
+        assert!(scoped.contains("Zürich (ZH, BFS 261)"));
+        assert!(scoped.contains("commune=261"));
     }
 
     #[test]

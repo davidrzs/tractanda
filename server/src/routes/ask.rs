@@ -24,7 +24,7 @@ use tokio_stream::wrappers::ReceiverStream;
 use crate::AppState;
 use crate::ask::challenge::BITS;
 use crate::ask::run::{self, Event};
-use crate::ask::{self, Ask};
+use crate::ask::{self, Ask, Scope};
 use crate::usage::{bot_name, client_address};
 
 /// Characters a question may have.
@@ -39,6 +39,8 @@ struct Question {
     question: String,
     #[serde(default)]
     lang: Option<String>,
+    #[serde(default)]
+    commune: Option<i64>,
     #[serde(default)]
     challenge: String,
     #[serde(default)]
@@ -174,6 +176,24 @@ pub async fn ask(State(state): State<AppState>, request: Request) -> Response {
     let lang = question
         .lang
         .filter(|l| matches!(l.as_str(), "de" | "fr" | "it" | "en"));
+    let commune = match question.commune {
+        Some(bfs_id) => match crate::db::communes::name_canton(&state.db, bfs_id).await {
+            Ok(Some((name, canton))) => Some(Scope {
+                bfs_id,
+                name,
+                canton,
+            }),
+            Ok(None) => {
+                return refused(StatusCode::BAD_REQUEST, "commune", "unknown commune");
+            }
+            Err(error) => {
+                tracing::warn!(%error, bfs_id, "ask: commune lookup failed");
+                return refused(StatusCode::INTERNAL_SERVER_ERROR, "broken", "database error");
+            }
+        },
+        None => None,
+    };
+    let commune_id = commune.as_ref().map(|c| c.bfs_id);
     let address = address(parts.extensions.get(), &parts.headers);
     if ask
         .challenges
@@ -192,10 +212,10 @@ pub async fn ask(State(state): State<AppState>, request: Request) -> Response {
         );
     }
     // an example search answered lately: given again, free, counted in memory only
-    if Ask::is_example(&text) {
+    if Ask::is_example(&text, commune_id) {
         match ask
             .store
-            .cached(&ask.kept_key(&text), lang.as_deref())
+            .cached(&ask.kept_key(&text, commune_id), lang.as_deref())
             .await
         {
             Ok(Some((answer, steps))) => {
@@ -242,7 +262,7 @@ pub async fn ask(State(state): State<AppState>, request: Request) -> Response {
     let (events, receiver) = mpsc::channel(32);
     tokio::spawn(async move {
         let _permit = permit;
-        run::answer(ask, text, lang, events).await;
+        run::answer(ask, text, lang, commune, events).await;
     });
     stream(ReceiverStream::new(receiver))
 }

@@ -663,3 +663,57 @@ async fn an_off_file_the_service_cannot_see_counts_as_off() {
         assert!(!on);
     }
 }
+
+#[tokio::test]
+async fn a_question_can_be_scoped_to_one_commune_and_its_examples_are_cached_per_commune() {
+    let fixture = fixture(
+        vec![MockTurn::text("Zürich hat 2024 beschlossen.").with_usage(tokens(100, 10))],
+        |_| {},
+    )
+    .await;
+    let router = &fixture.router;
+
+    // unknown commune is refused before proof of work
+    let ch = challenge(router).await;
+    let sol = solve(&ch);
+    let (status, body) = send(
+        router,
+        question(
+            json!({"question": "Steuerfuss und Budget", "lang": "de", "commune": 999999, "challenge": ch, "solution": sol}),
+            Some(ORIGIN),
+            BROWSER,
+        ),
+    )
+    .await;
+    assert_eq!((status, reason(&body).as_str()), (StatusCode::BAD_REQUEST, "commune"));
+
+    // valid commune example runs once and is cached for that commune
+    let ch = challenge(router).await;
+    let sol = solve(&ch);
+    let (status, body) = send(
+        router,
+        question(
+            json!({"question": "Was wurde zuletzt beschlossen?", "lang": "de", "commune": 261, "challenge": ch, "solution": sol}),
+            Some(ORIGIN),
+            BROWSER,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("Zürich hat 2024 beschlossen."));
+
+    // second call for the same commune replays from cache (mock has no second turn)
+    let ch = challenge(router).await;
+    let sol = solve(&ch);
+    let (status, body) = send(
+        router,
+        question(
+            json!({"question": "was wurde zuletzt beschlossen", "lang": "de", "commune": 261, "challenge": ch, "solution": sol}),
+            Some(ORIGIN),
+            BROWSER,
+        ),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body.contains("Zürich hat 2024 beschlossen."));
+}

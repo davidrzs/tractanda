@@ -344,7 +344,8 @@ async fn a_commune_has_its_register_entry_and_access_observations() {
             "finance_figures",
             "register",
             "access",
-            "holdings"
+            "holdings",
+            "brief"
         ]
     );
     assert_eq!(zh["vendor"], "custom");
@@ -2746,4 +2747,59 @@ async fn a_commune_has_its_financial_figures() {
     assert_eq!(yverdon, json!({"bfs_id": 5938, "years": [], "values": []}));
     let (status, _) = get(&f.router, "/api/communes/9999/finances").await;
     assert_eq!(status, StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn a_commune_carries_its_overview_brief_in_api_and_ssr() {
+    let database = temp_path("brief-serving.db");
+    let brief_sql = r#"
+INSERT INTO runs VALUES ('brief-0001', 'brief', 'DeepSeek-V4.1-Flash', '{}', 'Overview brief.', 1);
+INSERT INTO commune_briefs VALUES (
+  261,
+  'de',
+  '{"cards":[{"status":"Steuerfuss","tone":"neutral","metric":"119 %","title":"Steuerfuss 2024","text":"Der Steuerfuss bleibt bei 119 Prozent.","sha256":"cccc","page":4,"citation_label":"Budget 2024, S. 4"}],"questions":[{"question":"Wie hoch ist der Steuerfuss 2024?","answer":"Der Steuerfuss liegt bei 119 Prozent.","sha256":"cccc","page":4,"citation_label":"Budget 2024, S. 4"}]}',
+  'brief-0001',
+  '2026-12-11T10:00:00Z'
+);
+"#;
+    create(&database, &[SERVING, ROWS, brief_sql]).await;
+    let static_dir = temp_path("brief-static");
+    std::fs::create_dir_all(&static_dir).unwrap();
+    std::fs::write(
+        static_dir.join("index.html"),
+        "<!doctype html><html><head><title>x</title></head><body><div id=\"app\"></div></body></html>",
+    )
+    .unwrap();
+    let state = AppState {
+        db: db::open_read_only(&database, None).await.unwrap(),
+        fulltext: false,
+        usage: None,
+        site: Site::new("https://example.test", false, false, &static_dir),
+        ask: None,
+    };
+    let router = app(state, &static_dir, &["localhost".to_string()]);
+
+    // API includes brief for Zurich and omits it for Yverdon
+    let (status, zh) = get(&router, "/api/communes/261").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(zh["brief"]["run_id"], "brief-0001");
+    assert_eq!(zh["brief"]["cards"][0]["metric"], "119 %");
+    assert_eq!(
+        zh["brief"]["questions"][0]["question"],
+        "Wie hoch ist der Steuerfuss 2024?"
+    );
+    let (status, yverdon) = get(&router, "/api/communes/5938").await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(yverdon["brief"].is_null());
+
+    // Crawler SSR HTML embeds cards & questions with source links
+    let (status, _, body) = send(&router, Request::get("/de/gemeinden/261").body(Body::empty()).unwrap()).await;
+    assert_eq!(status, StatusCode::OK);
+    let html = String::from_utf8(body.to_vec()).unwrap();
+    assert!(html.contains("119 % — Steuerfuss 2024"));
+    assert!(html.contains("Wie hoch ist der Steuerfuss 2024?"));
+    assert!(html.contains("/original/cccc?commune=261&amp;page=4"));
+
+    let _ = std::fs::remove_file(&database);
+    let _ = std::fs::remove_dir_all(&static_dir);
 }

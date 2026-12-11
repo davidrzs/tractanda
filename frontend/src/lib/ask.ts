@@ -65,14 +65,20 @@ export async function ask(
   lang: string,
   solved: { challenge: string; solution: string },
   onEvent: (event: AskEvent) => void,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  commune?: number
 ): Promise<void> {
   let response: Response;
   try {
     response = await fetch('/api/ask', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ question, lang, ...solved }),
+      body: JSON.stringify({
+        question,
+        lang,
+        ...(commune !== undefined ? { commune } : {}),
+        ...solved
+      }),
       signal
     });
   } catch (e) {

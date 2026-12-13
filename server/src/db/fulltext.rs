@@ -26,6 +26,10 @@ pub const MAX_LIMIT: i64 = 50;
 /// The most matching pages a search ranks. A common word matches hundreds of thousands of pages;
 /// ranking them all takes seconds. The documents, the total and the facets come from these pages.
 pub const CAP: i64 = 20_000;
+/// What a page inside a `demote_section` keeps of its score. The scores of the best 200 pages of a
+/// common word lie within 10 %, those of one commune further apart: at 0.7 the other pages come
+/// first in both, and a page that matches far better than they do still stays among them.
+const DEMOTED: f64 = 0.7;
 /// The most pages the page reader returns at once.
 pub const MAX_PAGES: i64 = 10;
 /// The most words and phrases in a query, and the longest query in characters.
@@ -92,6 +96,12 @@ pub struct TextSearch {
     /// Section families, comma-separated: pages inside a section of one of them do not match.
     #[serde(default)]
     pub exclude_family: Option<String>,
+    // Section types, comma-separated: pages inside a section of one of them still match, but rank
+    // lower. For the site's own search: left out of the schema, so that the MCP tool and the
+    // answers above the search results stay as they are (server/API.md describes it).
+    #[serde(default)]
+    #[schemars(skip)]
+    pub demote_section: Option<String>,
     /// The kind of body behind the document.
     #[serde(default)]
     pub body: Option<String>,
@@ -499,6 +509,8 @@ fn push_in(qb: &mut QueryBuilder<Sqlite>, values: &[&str]) {
 /// The query up to the matching pages: `hit` holds the first `CAP` pages, in the order asked for,
 /// that match and pass the filters; `doc` their documents with the best score, the number of pages
 /// and the date; `item` the documents of the requested page of results with their position.
+/// With `demote_section` the first `CAP` pages are `found`, and `hit` the same pages with the
+/// demoted ones' scores lowered: the total and the facets stay the same, only the order changes.
 fn push_hits(qb: &mut QueryBuilder<Sqlite>, s: &TextSearch, query: &Query, sort: Sort) {
     // the date is looked up for every matching page only when the documents are sorted by it
     let day = if sort == Sort::Relevance {
@@ -506,8 +518,10 @@ fn push_hits(qb: &mut QueryBuilder<Sqlite>, s: &TextSearch, query: &Query, sort:
     } else {
         "(SELECT coalesce(d.date, d.listing_date) FROM documents d WHERE d.sha256 = p.sha256)"
     };
+    let demoted = values(&s.demote_section);
+    let first = if demoted.is_empty() { "hit" } else { "found" };
     qb.push(format!(
-        "WITH hit AS MATERIALIZED (SELECT p.id, p.sha256, p.page, f.rank AS score, {day} AS day \
+        "WITH {first} AS MATERIALIZED (SELECT p.id, p.sha256, p.page, f.rank AS score, {day} AS day \
          FROM fulltext.page_fts f JOIN fulltext.pages p ON p.id = f.rowid \
          WHERE f.page_fts MATCH "
     ))
@@ -612,17 +626,30 @@ fn push_hits(qb: &mut QueryBuilder<Sqlite>, s: &TextSearch, query: &Query, sort:
     };
     qb.push(format!(" ORDER BY {pages} LIMIT "))
         .push_bind(CAP)
-        .push(format!(
-            "), doc AS MATERIALIZED (SELECT sha256, min(score) AS score, count(*) AS pages, \
-             max(day) AS day FROM hit GROUP BY sha256), \
-             item AS MATERIALIZED (SELECT sha256, score, pages, \
-             row_number() OVER (ORDER BY {documents}) AS position FROM doc \
-             ORDER BY position LIMIT "
-        ))
-        .push_bind(s.limit)
-        .push(" OFFSET ")
-        .push_bind(s.offset)
-        .push(") ");
+        .push(")");
+    if !demoted.is_empty() {
+        // bm25 scores are negative: a smaller part of one is a worse score
+        qb.push(
+            ", hit AS MATERIALIZED (SELECT h.id, h.sha256, h.page, h.day, h.score * CASE WHEN \
+             EXISTS (SELECT 1 FROM sections s WHERE s.sha256 = h.sha256 \
+             AND h.page BETWEEN s.first_page AND s.last_page AND s.type",
+        );
+        push_in(qb, &demoted);
+        qb.push(") THEN ")
+            .push_bind(DEMOTED)
+            .push(" ELSE 1.0 END AS score FROM found h)");
+    }
+    qb.push(format!(
+        ", doc AS MATERIALIZED (SELECT sha256, min(score) AS score, count(*) AS pages, \
+         max(day) AS day FROM hit GROUP BY sha256), \
+         item AS MATERIALIZED (SELECT sha256, score, pages, \
+         row_number() OVER (ORDER BY {documents}) AS position FROM doc \
+         ORDER BY position LIMIT "
+    ))
+    .push_bind(s.limit)
+    .push(" OFFSET ")
+    .push_bind(s.offset)
+    .push(") ");
 }
 
 /// Everything but the snippets in one statement, so that the index is searched once. The joins

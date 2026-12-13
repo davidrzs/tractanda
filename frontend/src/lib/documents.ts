@@ -76,14 +76,26 @@ export function widened(q: string) {
 export const searched = (filters: Filters) =>
   filters.terms || (filters.exact ? filters.q : widened(filters.q));
 
+// Words that ask for budgets and accounts themselves, in the archive's languages: "Budget 2025",
+// "Jahresrechnung", "comptes 2019". A "Kreditabrechnung" is not one: it is put to the vote as a
+// proposal.
+const ABOUT_MONEY =
+  /(?<!\p{L})(?:budget|voranschl|(?:jahres|gemeinde|staats|verwaltungs|erfolgs|investitions)?rechnung|bilan|abschreibung|finanzplan|comptes|amortissement|preventiv|consuntiv|conti(?!\p{L})|ammortament)/iu;
+
 // The /api/pages query (full-text search): the words first, then the filters that are set. Pages
-// have no first part: `first_family` applies to the document list only.
+// have no first part: `first_family` applies to the document list only. The tables of budgets and
+// accounts name every topic and would fill the first results: their pages rank lower, unless the
+// words ask for them.
 export function textQuery(filters: Filters) {
   const query = new URLSearchParams();
   for (const key of FILTERS)
     if (filters[key] && key !== 'first_family') query.set(key, filters[key]);
   if (filters.q) query.set('q', searched(filters));
-  if (filters.without && budgetsOptional(filters)) query.set('exclude_section', 'accounts,budget');
+  if (budgetsOptional(filters)) {
+    if (filters.without) query.set('exclude_section', 'accounts,budget');
+    else if (!ABOUT_MONEY.test(query.get('q') ?? ''))
+      query.set('demote_section', 'accounts,budget');
+  }
   if (filters.sort) query.set('sort', filters.sort);
   query.set('offset', String(filters.offset));
   query.set('limit', String(PAGE_SIZE));

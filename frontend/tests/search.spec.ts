@@ -45,13 +45,8 @@ test('full-text search: matching pages, marks, filters, cap and paging', async (
   await expect(hits.nth(1).locator('.snippet')).toContainText('Aufwand <b>und</b> Ertrag');
   await expect(hits.nth(1).locator('.snippet b')).toHaveCount(0);
   await expect(booklet.locator('.match')).toHaveCount(0);
-  // the shared file opens at its first commune's address
-  await expect(rows.nth(1).locator('.hit a')).toHaveAttribute(
-    'href',
-    `/original/${sha(2)}?page=5&commune=117`
-  );
   await expect(page.locator('.as-data code')).toHaveText(
-    'GET /api/pages?q=Steuerfuss*&offset=0&limit=20'
+    'GET /api/pages?q=Steuerfuss*&demote_section=accounts%2Cbudget&offset=0&limit=20'
   );
 
   // the facets of the search: canton and commune, the body without counts
@@ -86,7 +81,7 @@ test('full-text search: matching pages, marks, filters, cap and paging', async (
   await expect(rows).toHaveCount(1);
   await expect(page.locator('.capped')).toHaveCount(0);
   await expect(page.locator('.as-data code')).toHaveText(
-    'GET /api/pages?q=Steuerfuss*&commune=117&offset=0&limit=20'
+    'GET /api/pages?q=Steuerfuss*&commune=117&demote_section=accounts%2Cbudget&offset=0&limit=20'
   );
   await canton.selectOption('ZH');
   await expect(page).toHaveURL(/\?q=Steuerfuss&canton=ZH&commune=117$/);
@@ -179,6 +174,39 @@ test('compounds, the exact words, budgets left out and the newest first', async 
   await page.getByRole('link', { name: 'In allen Gemeinden suchen' }).click();
   await expect(page).toHaveURL(/\/de\/suche\?q=Investitionskredit$/);
   await expect(page.locator('.document-row').first()).toBeVisible();
+});
+
+test('budgets and accounts come after the other pages, unless the words ask for them', async ({
+  page
+}) => {
+  const request = page.locator('.as-data code');
+  const last = page.locator('.document-row').last();
+  // 21 files match: the minutes stand before the budgets, the accounts are the last ones
+  await page.goto('/de/suche?q=Steuerfuss');
+  await expect(request).toContainText('demote_section=accounts%2Cbudget');
+  await expect(page.locator('.document-row')).toHaveCount(20);
+  const first = page.locator('.document-row .hit:first-of-type .hit-meta');
+  expect((await first.allTextContents()).slice(0, 14).join()).not.toContain('Budget');
+  await expect(last.locator('.hit-meta')).toContainText('Budget');
+  // the file shared by two communes opens at its first commune's address
+  await page.goto('/de/suche?q=Steuerfuss&commune=117');
+  await expect(last.locator('.hit a')).toHaveAttribute(
+    'href',
+    `/original/${sha(2)}?page=5&commune=117`
+  );
+  // words about money, a chosen part and the box: no lower rank
+  for (const q of ['Budget 2026', 'Jahresrechnung', 'Investitionsrechnung', 'comptes 2024']) {
+    await page.goto(`/de/suche?q=${encodeURIComponent(q)}`);
+    await expect(request).toContainText('GET /api/pages?q=');
+    await expect(request).not.toContainText('demote_section');
+  }
+  for (const set of ['section=minutes', 'without=budgets']) {
+    await page.goto(`/de/suche?q=Steuerfuss&${set}`);
+    await expect(request).toContainText('GET /api/pages?q=');
+    await expect(request).not.toContainText('demote_section');
+  }
+  await page.goto('/de/suche?q=Kreditabrechnung');
+  await expect(request).toContainText('demote_section');
 });
 
 test('commune page search, title list of a commune, languages and phone', async ({ page }) => {

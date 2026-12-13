@@ -2302,6 +2302,51 @@ async fn full_text_filters_by_language_and_lists_of_sections_and_sorts_by_date()
 }
 
 #[tokio::test]
+async fn full_text_ranks_demoted_sections_lower() {
+    let f = fulltext_fixture().await;
+    let order = |uri: String| {
+        let router = f.router.clone();
+        async move {
+            let (status, page) = get(&router, &uri).await;
+            assert_eq!(status, StatusCode::OK, "{uri}");
+            let shas: Vec<String> = hits(&page).into_iter().map(|h| h.0.to_string()).collect();
+            (shas, page)
+        }
+    };
+    // the budget page (cccc) is the better match than the agenda page (aaaa)
+    let steuerfuss = "/api/pages?q=Steuerfuss";
+    let (shas, plain) = order(steuerfuss.into()).await;
+    assert_eq!(shas, ["cccc", "aaaa"]);
+    // demoted, it comes second; the total and the facets stay the same
+    for demoted in ["budget", "accounts,%20budget"] {
+        let (shas, page) = order(format!("{steuerfuss}&demote_section={demoted}")).await;
+        assert_eq!(shas, ["aaaa", "cccc"], "{demoted}");
+        assert_eq!(page["total"], plain["total"]);
+        assert_eq!(page["facets"], plain["facets"]);
+    }
+    // blank, or of a type that does not match: as without it
+    for same in ["", "minutes"] {
+        let (shas, _) = order(format!("{steuerfuss}&demote_section={same}")).await;
+        assert_eq!(shas, ["cccc", "aaaa"], "{same}");
+    }
+    // a document's best page: aaaa's minutes page names the credit twice, its agenda page once
+    let credit = "/api/pages?q=Investitionskredit&pages_per_document=1";
+    let (_, page) = order(credit.into()).await;
+    assert_eq!(page["items"][0]["pages"][0]["page"], 2);
+    let (_, page) = order(format!("{credit}&demote_section=minutes")).await;
+    assert_eq!(page["items"][0]["pages"][0]["page"], 1);
+    assert_eq!(page["items"][0]["matching_pages"], 2);
+    // by date, the order stays the date's
+    let (shas, _) = order(format!("{steuerfuss}&sort=oldest&demote_section=budget")).await;
+    assert_eq!(shas, ["cccc", "aaaa"]);
+    // the site's own parameter: the MCP tool does not offer it
+    let request = mcp(json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}));
+    let (_, _, body) = send(&f.router, request).await;
+    let tools = String::from_utf8(body.to_vec()).unwrap();
+    assert!(tools.contains("exclude_section") && !tools.contains("demote_section"));
+}
+
+#[tokio::test]
 async fn full_text_searches_inside_one_document_and_shows_more_or_fewer_pages() {
     let f = fulltext_fixture().await;
     // Gemeinde* matches pages 1 and 2 of aaaa and page 6 of cccc
@@ -2921,8 +2966,8 @@ async fn cached_document_search_matches_uncached_across_limits_offsets_and_facet
         },
     ];
     for s in &cases {
-        let uncached = serde_json::to_value(db::documents::search(&pool, s, base).await.unwrap())
-            .unwrap();
+        let uncached =
+            serde_json::to_value(db::documents::search(&pool, s, base).await.unwrap()).unwrap();
         let cached = serde_json::to_value(
             db::documents::search_cached(&pool, Some(&cache), s, base)
                 .await

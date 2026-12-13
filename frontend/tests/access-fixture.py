@@ -276,6 +276,7 @@ def pages(query):
     section = query.get("section", [""])[0]
     family = query.get("family", [""])[0]
     left_out = set(query.get("exclude_section", [""])[0].split(","))
+    demoted = set(query.get("demote_section", [""])[0].split(","))
     newest = query.get("sort", [""])[0] == "newest"
     offset = int(query.get("offset", ["0"])[0])
     limit = min(int(query.get("limit", ["10"])[0]), 50)
@@ -297,11 +298,14 @@ def pages(query):
             marks = sorted(span for found in spans for span in found)
             score = -len(marks)
             hits.append((score, doc["sha256"], number, [s["type"] for s in holding], text, marks))
-    # the best pages first, cut at the cap; a document's first page is its best
+    # the best pages first, cut at the cap; then the pages of demoted sections move back. A
+    # document's first page is its best
     hits.sort(key=lambda h: h[:3])
     capped = len(hits) >= CAP
+    hits = [(h[0] * (0.7 if demoted & set(h[3]) else 1), *h[1:]) for h in hits[:CAP]]
+    hits.sort(key=lambda h: h[:3])
     found = {}
-    for hit in hits[:CAP]:
+    for hit in hits:
         found.setdefault(hit[1], []).append(hit)
     docs = [by_sha[sha] for sha in found]
     if newest:

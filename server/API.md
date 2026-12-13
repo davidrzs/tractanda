@@ -213,6 +213,11 @@ Parameters; the filters are optional and combine with AND, and a blank text filt
    answer shows.
 12. `commune_facets`: 0 to 3000, default 20: how many communes the `communes` facet lists; 3000
    lists them all.
+13. `demote_section`: comma-separated section types, as `demote_section=accounts,budget`: pages
+   inside a section of one of them still match but rank lower, behind pages of other sections that
+   match about as well. `total` and the facets stay the same. The website's search sends it,
+   because the tables of budgets and accounts name every topic; the MCP tool and
+   `/api/openapi.json` do not list it.
 
 ```json
 {"total": 0, "capped": false, "offset": 0, "limit": 10,
@@ -543,6 +548,8 @@ One statement gives everything but the snippets, so that the index is searched o
    ranks only the pages that pass the filters. `document` also limits the match to the rowid range
    of that document's pages, which `fulltext.py` writes one after the other, so FTS5 skips the
    other documents' matches.
+   With `demote_section`, the 20,000 pages are then looked up in `sections` and the score of those
+   inside one of its types is multiplied by 0.7 (scores are negative: nearer to zero is a later place).
 2. `doc`: per document the best score and the number of pages. The total, the facets, the
    requested documents and their best pages come from `hit` and `doc`. `CROSS JOIN` makes SQLite
    start from them; it would otherwise scan the serving tables.

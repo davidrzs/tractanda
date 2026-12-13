@@ -18,6 +18,7 @@ type Texts = {
   allYearsNote: string;
   printed: string; // {printed}, {page}
   comparison: string;
+  close: string;
   tables: {
     income: string;
     investment: string;
@@ -57,11 +58,12 @@ export const finance: Record<Lang, Texts> = {
     budget: 'Budget {year}',
     inThousands: 'in Tausend CHF',
     oneYearNote:
-      'Spalten wie in der Jahresrechnung: Rechnung, Budget, Vorjahr. Auf Tausend CHF gerundet; die gedruckte Zahl und ihre Seite stehen im Tooltip, ein Klick öffnet das Dokument.',
+      'Spalten wie in der Jahresrechnung: Rechnung, Budget, Vorjahr. Auf Tausend CHF gerundet; beim Darüberfahren oder Antippen einer Zahl erscheinen die gedruckte Zahl und ihre Seite, ein Klick öffnet das Dokument.',
     allYearsNote:
       'Die Rechnungen aller Jahre nebeneinander, auf Tausend CHF gerundet. Budgets zeigt die Ansicht „Ein Jahr“.',
     printed: 'gedruckt: {printed}, S. {page}',
     comparison: 'aus der Vergleichsspalte eines späteren Dokuments',
+    close: 'Schliessen',
     tables: {
       income: 'Erfolgsrechnung',
       investment: 'Investitionen und Finanzierung',
@@ -156,11 +158,12 @@ export const finance: Record<Lang, Texts> = {
     budget: 'Budget {year}',
     inThousands: 'en milliers de CHF',
     oneYearNote:
-      'Colonnes comme dans les comptes : comptes, budget, année précédente. Arrondi au millier de francs ; le nombre imprimé et sa page sont dans l’info-bulle, un clic ouvre le document.',
+      'Colonnes comme dans les comptes : comptes, budget, année précédente. Arrondi au millier de francs ; survoler ou toucher un nombre montre le nombre imprimé et sa page, un clic ouvre le document.',
     allYearsNote:
       'Les comptes de toutes les années côte à côte, arrondis au millier de francs. Les budgets figurent dans l’affichage « Une année ».',
     printed: 'imprimé : {printed}, p. {page}',
     comparison: 'tiré de la colonne de comparaison d’un document ultérieur',
+    close: 'Fermer',
     tables: {
       income: 'Compte de résultats',
       investment: 'Investissements et financement',
@@ -255,11 +258,12 @@ export const finance: Record<Lang, Texts> = {
     budget: 'Preventivo {year}',
     inThousands: 'in migliaia di CHF',
     oneYearNote:
-      'Colonne come nel consuntivo: consuntivo, preventivo, anno precedente. Arrotondato alle migliaia di franchi; il numero stampato e la pagina sono nel suggerimento, un clic apre il documento.',
+      'Colonne come nel consuntivo: consuntivo, preventivo, anno precedente. Arrotondato alle migliaia di franchi; passando su un numero o toccandolo appaiono il numero stampato e la pagina, un clic apre il documento.',
     allYearsNote:
       'I consuntivi di tutti gli anni affiancati, arrotondati alle migliaia di franchi. I preventivi sono nella vista «Un anno».',
     printed: 'stampato: {printed}, p. {page}',
     comparison: 'dalla colonna di confronto di un documento successivo',
+    close: 'Chiudi',
     tables: {
       income: 'Conto economico',
       investment: 'Investimenti e finanziamento',
@@ -354,11 +358,12 @@ export const finance: Record<Lang, Texts> = {
     budget: 'Budget {year}',
     inThousands: 'in thousand CHF',
     oneYearNote:
-      'Columns as in the accounts: accounts, budget, previous year. Rounded to thousands of francs; the printed number and its page are in the tooltip, a click opens the document.',
+      'Columns as in the accounts: accounts, budget, previous year. Rounded to thousands of francs; hovering over a number or tapping it shows the printed number and its page, a click opens the document.',
     allYearsNote:
       'The accounts of all years side by side, rounded to thousands of francs. Budgets are in the view “One year”.',
     printed: 'printed: {printed}, p. {page}',
     comparison: 'from the comparison column of a later document',
+    close: 'Close',
     tables: {
       income: 'Income statement',
       investment: 'Investment and financing',

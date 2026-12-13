@@ -1,4 +1,4 @@
-import { normalize } from './types';
+import { normalize, type Commune } from './types';
 
 // Other names of communes, in the other national languages (and English where it has its own), so
 // the finder knows "Genf" and "Sitten". BFS number -> names besides the official one.
@@ -51,3 +51,46 @@ export const searchKey = (name: string) =>
     .replace(/ue/g, 'u')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+
+// A commune found by name; `as` is the other name that matched, shown next to the official one.
+export type FoundCommune = Commune & { as: string | null };
+
+// Every name of each commune in the compared form, the official one first; `full` has the canton
+// behind it ("Aesch BL"), which tells communes of the same name apart.
+const keyed = (communes: Commune[]) =>
+  communes.map((c) => ({
+    c,
+    names: [c.name, ...(otherNames[c.bfs_id] ?? [])].map((name) => ({
+      name,
+      key: searchKey(name),
+      full: searchKey(`${name} ${c.canton}`)
+    }))
+  }));
+
+// The search of a field that suggests communes: names that start with the words first, then names
+// that contain them.
+export function communeFinder(communes: Commune[]) {
+  const names = keyed(communes);
+  return (words: string, limit = 8): FoundCommune[] => {
+    const q = searchKey(words);
+    if (!q) return [];
+    const matching = (test: (name: { key: string; full: string }) => boolean) =>
+      names.flatMap(({ c, names }) => {
+        const hit = names.find(test);
+        return hit ? [{ ...c, as: hit.name === c.name ? null : hit.name }] : [];
+      });
+    const starting = matching(({ full }) => full.startsWith(q));
+    const seen = new Set(starting.map((c) => c.bfs_id));
+    const containing = matching(({ key }) => key.includes(q)).filter((c) => !seen.has(c.bfs_id));
+    return [...starting, ...containing].slice(0, limit);
+  };
+}
+
+// The communes whose name the words are, with or without the canton: "Uster", "Aesch BL".
+export function communesNamed(communes: Commune[], words: string): Commune[] {
+  const q = searchKey(words);
+  if (!q) return [];
+  return keyed(communes)
+    .filter(({ names }) => names.some(({ key, full }) => key === q || full === q))
+    .map(({ c }) => c);
+}

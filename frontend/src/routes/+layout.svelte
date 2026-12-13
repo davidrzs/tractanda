@@ -46,7 +46,8 @@
   let path = $derived(page.url.pathname);
   let nav = $derived([
     {
-      to: href('/', lang),
+      // to the finder and the map: on the start page itself the bare address would do nothing
+      to: `${href('/', lang)}#gemeinden`,
       label: t.communes,
       current: path === href('/', lang) || /\/(gemeinden|kantone)\//.test(path)
     },

@@ -9,6 +9,15 @@ export type AskEvent =
 
 export type Turn = { question: string; answer: string };
 
+const ASKING =
+  /^(?:was|wer|wen|wem|wie|wo|wann|warum|wieso|weshalb|welche[rsnm]?|hat|haben|gibt|ist|sind|wurde|kann|darf|que|quoi|qui|quel(?:le)?s?|comment|où|quand|pourquoi|combien|est-ce|che|chi|cosa|quale|quali|come|dove|quando|perché|quant[oaie]|what|who|when|where|why|which|how|did|does|is|are|has|have)\s/i;
+/** Whether the words are a question rather than keywords: a question mark, a question word in
+ * front of more than one other, or a whole sentence. */
+export const isQuestion = (q: string) => {
+  const words = q.trim().split(/\s+/).length;
+  return /\?\s*$/.test(q) || (words >= 3 && ASKING.test(q.trim())) || words >= 7;
+};
+
 /** Why a question was not taken: a refusal code of the server, or `broken`. */
 export class Refused extends Error {
   constructor(public reason: string) {

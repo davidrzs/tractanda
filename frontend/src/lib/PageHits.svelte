@@ -33,6 +33,9 @@
 
   type LoadedPage = { open: boolean; loading: boolean; text: string | null; reason: string | null };
   let loaded = $state<Record<number, LoadedPage>>({});
+  // the best passage; the others once asked for
+  let every = $state(false);
+  let shown = $derived(every ? hits : hits.slice(0, 1));
 
   async function togglePage(pageNum: number) {
     const existing = loaded[pageNum];
@@ -102,7 +105,7 @@
     {matching === 1 ? t.matchingPageOne : t.matchingPages.replace('{n}', fmt(matching, lang))}
   </p>
   <ol class="mt-1.5 space-y-2">
-    {#each hits as hit (hit.page)}
+    {#each shown as hit (hit.page)}
       {@const pageState = loaded[hit.page]}
       <li class="hit family-{family(hit)} rounded-lg border border-border bg-white px-3 py-2.5">
         <!-- the page and its section types, and beside them (not in that line) the button that
@@ -157,4 +160,9 @@
       </li>
     {/each}
   </ol>
+  {#if shown.length < hits.length}<button
+      type="button"
+      class="more-hits mt-2 rounded-sm text-sm text-muted-foreground underline decoration-border underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      onclick={() => (every = true)}>{s.moreHits.replace('{n}', fmt(hits.length - 1, lang))}</button
+    >{/if}
 </div>

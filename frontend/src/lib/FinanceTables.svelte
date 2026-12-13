@@ -1,13 +1,19 @@
 <script lang="ts">
   import { finance as texts } from './copy/finance';
-  import { fmt, href, type Lang } from './i18n';
+  import X from '@lucide/svelte/icons/x';
+  import { MediaQuery } from 'svelte/reactivity';
+  import { copy, fmt, href, type Lang } from './i18n';
   import type { FinanceValue, Finances } from './types';
   // A commune's financial figures as tables, the way budgets and accounts print them: one year
   // (accounts, budget, the year before) or all years of accounts side by side. Rounded to
   // thousands; the printed number and its page are in the tooltip, and a click opens the
-  // document at that page. Rows and columns without a figure are left out.
+  // document at that page. A touch screen has no tooltip: there a tap shows both in a bar at the
+  // bottom, with the link. Rows and columns without a figure are left out.
   let { finances, lang, bfs }: { finances: Finances; lang: Lang; bfs: number } = $props();
   let k = $derived(texts[lang]);
+  let t = $derived(copy[lang]);
+  const touch = new MediaQuery('hover: none');
+  let tapped = $state<{ name: string; v: FinanceValue } | null>(null);
 
   type Column = {
     year: number;
@@ -301,7 +307,14 @@
                   {#each t.columns as c}
                     {@const v = t.cell(r, c)}
                     <td class="px-3 py-1.5 text-right whitespace-nowrap">
-                      {#if v}<a
+                      {#if v && touch.current}<button
+                          type="button"
+                          class="figure -my-1 rounded-sm py-1 underline decoration-border decoration-dotted underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring {v.own
+                            ? ''
+                            : 'text-muted-foreground'}"
+                          onclick={() => (tapped = { name: `${r.label} · ${c.head}`, v })}
+                          >{shown(r.base + c.suffix, v)}</button
+                        >{:else if v}<a
                           class="rounded-sm text-foreground outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring {v.own
                             ? ''
                             : 'text-muted-foreground'}"
@@ -321,6 +334,28 @@
       </div>
     {/each}
   </div>
+
+  {#if tapped}<div
+      class="tapped fixed inset-x-0 bottom-0 z-30 flex items-start gap-3 border-t border-border bg-white px-4 py-3 text-sm shadow-lg"
+      role="status"
+    >
+      <p class="min-w-0 flex-1">
+        <span class="font-medium">{tapped.name}</span><br />{tip(tapped.v)}<br />
+        <a
+          class="mt-1 inline-block font-medium text-primary underline-offset-4 hover:underline"
+          href={open(tapped.v)}
+          data-from="finances"
+          target="_blank"
+          rel="nofollow noreferrer">{t.original} ↗</a
+        >
+      </p>
+      <button
+        type="button"
+        class="-m-1 rounded-md p-2 text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-label={k.close}
+        onclick={() => (tapped = null)}><X class="size-5" aria-hidden="true" /></button
+      >
+    </div>{/if}
 
   <div
     class="as-data mt-6 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-border pt-4 text-xs text-muted-foreground"

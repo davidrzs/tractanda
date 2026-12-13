@@ -1,6 +1,7 @@
 <script lang="ts">
   import PageHits from './PageHits.svelte';
   import ReportProblem from './ReportProblem.svelte';
+  import { searchCopy } from './copy/search';
   import { findWords, marked, originalLink, type Origin } from './documents';
   import { copy, fmt, href, label, when, type Lang } from './i18n';
   import type { Document, PageHit, Section } from './types';
@@ -37,6 +38,7 @@
     position?: number;
   } = $props();
   let t = $derived(copy[lang]);
+  let more = $derived(searchCopy[lang]);
   const pagesOf = (s: Section) => s.last_page - s.first_page + 1;
   const name = (s: Section) => label(lang, 'section', s.type);
   const range = (s: Section) =>
@@ -78,26 +80,12 @@
   let languages = $derived(
     doc.languages.length === 1 && doc.languages[0] === lang ? [] : doc.languages
   );
-  // "Invitation, 2 × Proposal, Budget": each type once, in the order it first appears; news left out
-  let contains = $derived(
-    Object.entries(
-      doc.sections
-        .filter((s) => s.type !== 'news')
-        .reduce<Record<string, number>>((counts, s) => {
-          counts[s.type] = (counts[s.type] ?? 0) + 1;
-          return counts;
-        }, {})
-    )
-      .map(([type, n]) => {
-        const named = label(lang, 'section', type);
-        return n > 1 ? `${n} × ${named}` : named;
-      })
-      .join(', ')
+  // the first few sections as chips, the rest behind a button; fewer under a search's passages
+  let every = $state(false);
+  let few = $derived(hits?.length ? 3 : 6);
+  let chips = $derived(
+    every || doc.sections.length <= few + 1 ? doc.sections : doc.sections.slice(0, few)
   );
-  // the strip spans the file's pages, or the last page a section names if that is further
-  let total = $derived(Math.max(doc.page_count ?? 0, ...doc.sections.map((s) => s.last_page)));
-  const tip = (s: Section) =>
-    [`${name(s)}, ${range(s)}`, s.partly_unseen ? t.partlyUnseen : ''].filter(Boolean).join(' · ');
   // the content view: the sections the list is filtered by
   let matches = $derived(
     section || family
@@ -141,10 +129,6 @@
           >{run.text}</mark
         >{:else}{run.text}{/if}{/each}
   </h2>
-  {#if doc.sections.length > 1 && contains}<p class="contains mt-1 text-sm text-muted-foreground">
-      {t.contains}
-      {contains}
-    </p>{/if}
   {#if hits?.length}<PageHits
       {hits}
       {matching}
@@ -171,30 +155,11 @@
         rel="nofollow noreferrer">{t.openAt.replace('{n}', fmt(s.first_page, lang))} ↗</a
       >
     </p>{/each}
-  {#if doc.sections.length > 1 && total > 0}<div
-      class="strip relative mt-3 h-1 max-w-2xl overflow-hidden rounded-full bg-muted"
-      aria-hidden="true"
-    >
-      {#each doc.sections as s}<a
-          class="segment family-{s.family} absolute inset-y-0 border-r-2 border-white bg-(--family) hover:opacity-70"
-          class:unseen={s.partly_unseen}
-          href={open(s.first_page)}
-          data-from={from}
-          data-position={position}
-          target="_blank"
-          rel="nofollow noreferrer"
-          tabindex="-1"
-          title={tip(s)}
-          aria-label={tip(s)}
-          style:left="{(100 * (s.first_page - 1)) / total}%"
-          style:width="{(100 * pagesOf(s)) / total}%"
-        ></a>{/each}
-    </div>{/if}
   {#if doc.sections.length}<ul
       class="sections mt-2.5 flex flex-wrap gap-1.5"
       aria-label={t.sections}
     >
-      {#each doc.sections as s}<li>
+      {#each chips as s}<li>
           <a
             class="family-{s.family} inline-flex items-center gap-1.5 rounded-md border border-border px-2 py-0.5 text-xs text-zinc-700 hover:border-zinc-400 hover:text-foreground"
             href={open(s.first_page)}
@@ -210,6 +175,17 @@
               >{/if}</a
           >
         </li>{/each}
+      {#if chips.length < doc.sections.length}<li>
+          <button
+            type="button"
+            class="more-sections rounded-md px-1.5 py-0.5 text-xs text-muted-foreground underline decoration-border underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            onclick={() => (every = true)}
+            >{more.moreSections.replace(
+              '{n}',
+              fmt(doc.sections.length - chips.length, lang)
+            )}</button
+          >
+        </li>{/if}
     </ul>{/if}
   {#if unseen}<p
       class="unseen-note mt-2 cursor-help text-xs text-muted-foreground"
@@ -235,7 +211,7 @@
 </article>
 
 <style>
-  /* a section family's colour, by class on chips, strip segments, matching sections and pages */
+  /* a section family's colour, by class on chips, matching sections and pages */
   .document-row :global(.family-deliberation) {
     --family: var(--family-deliberation);
   }
@@ -253,14 +229,6 @@
   }
   .document-row :global(.family-other) {
     --family: var(--family-other);
-  }
-  /* pages of the section that the classifier did not all see */
-  .segment.unseen {
-    background-image: repeating-linear-gradient(
-      135deg,
-      rgb(255 255 255 / 0.65) 0 2px,
-      transparent 2px 4px
-    );
   }
   .links :global(.report-action) {
     font-size: inherit;

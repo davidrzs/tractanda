@@ -4,7 +4,7 @@
   import { commune as communeTexts } from '$lib/copy/commune';
   import { finance as financeTexts } from '$lib/copy/finance';
   import { docs } from '$lib/copy/start';
-  import { readFilters } from '$lib/documents';
+  import { newestOf, readFilters } from '$lib/documents';
   import { copy, fmt, href, type Lang } from '$lib/i18n';
   import type { Commune, FinanceValue } from '$lib/types';
   import { goto } from '$app/navigation';
@@ -21,7 +21,7 @@
   let c = $derived(data.commune);
   let base = $derived(href(`/gemeinden/${c.bfs_id}`, lang));
   let brief = $derived(c.brief);
-  let latestDocs = $derived(data.latest?.items ?? []);
+  let latestDocs = $derived(newestOf(data.latest?.items ?? [], 5));
   const latest = (key: string, kind?: string) =>
     (data.finances?.values ?? [])
       .filter((v) => v.key === key && (!kind || v.kind === kind))

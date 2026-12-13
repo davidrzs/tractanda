@@ -12,14 +12,13 @@
   import { Button } from '$lib/components/ui/button';
   import { Badge } from '$lib/components/ui/badge';
   import { type Commune, hasDocuments } from '$lib/types';
-  import Search from '@lucide/svelte/icons/search';
   import Copy from '@lucide/svelte/icons/copy';
   import ArrowUpRight from '@lucide/svelte/icons/arrow-up-right';
   import FileText from '@lucide/svelte/icons/file-text';
   import CodeXml from '@lucide/svelte/icons/code-xml';
   import hfIcon from '$lib/icons/huggingface.svg';
   import ghIcon from '$lib/icons/github.svg';
-  import { onMount } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   let { data } = $props();
   let lang = $derived((page.params.lang || 'de') as Lang);
   let t = $derived(copy[lang]);
@@ -35,7 +34,7 @@
   );
   let lead = $derived(s.lead.replace('{communes}', rounded));
 
-  // the search of every document's text (the search page reads ?q=)
+  // the search of every document's text (the search page reads ?q=); the field suggests communes
   let q = $state('');
   const searchHref = (words: string) =>
     href('/suche', lang) + (words ? `?${new URLSearchParams({ q: words })}` : '');
@@ -80,7 +79,9 @@
     { what: 'bibtex' as const, text: BIBTEX, label: s.bibtexLabel, name: 'BibTeX' }
   ]);
 
-  // the film plays muted in a loop, and stays still for people who ask for less motion
+  // the film stands beside the search on wide screens, under the communes on others; it plays muted
+  // in a loop, and stays still for people who ask for less motion
+  const wide = new MediaQuery('min-width: 1024px');
   let film = $state<HTMLVideoElement>();
   let playing = $state(false);
   function toggleFilm() {
@@ -88,7 +89,7 @@
     if (film.paused) film.play().catch(() => {});
     else film.pause();
   }
-  onMount(() => {
+  $effect(() => {
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) film?.play().catch(() => {});
   });
 
@@ -101,7 +102,36 @@
   ><title>Tractanda — {s.pageTitle}</title><meta name="description" content={lead} /></svelte:head
 >
 
-<!-- What the archive is, the search and the film: text 5 parts, film 7, both centred vertically -->
+{#snippet filmFigure()}
+  <figure class="film min-w-0">
+    <div class="relative overflow-hidden rounded-xl border border-border bg-zinc-50">
+      <!-- the film has no sound; the caption says what it shows -->
+      <video
+        bind:this={film}
+        class="block aspect-video w-full object-cover"
+        src="/film/tractanda-de.mp4"
+        poster="/film/tractanda-de-poster.jpg"
+        muted
+        loop
+        playsinline
+        preload="metadata"
+        aria-label={s.filmCaption}
+        onplay={() => (playing = true)}
+        onpause={() => (playing = false)}
+      ></video>
+      <button
+        type="button"
+        onclick={toggleFilm}
+        class="absolute right-3 bottom-3 rounded-md bg-white/90 px-2.5 py-1 text-xs font-medium text-zinc-700 shadow-xs ring-1 ring-border outline-none hover:bg-white focus-visible:ring-2 focus-visible:ring-ring"
+        >{playing ? s.pause : s.play}</button
+      >
+    </div>
+    <figcaption class="mt-3 text-sm text-muted-foreground">{s.filmCaption}</figcaption>
+  </figure>
+{/snippet}
+
+<!-- What the archive is, the search and, on wide screens, the film: text 5 parts, film 7, both
+     centred vertically -->
 <section class="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:py-24">
   <div class="grid items-center gap-10 lg:grid-cols-[5fr_7fr] lg:gap-16">
     <div class="min-w-0">
@@ -112,23 +142,12 @@
       </h1>
       <p class="mt-6 text-lg leading-relaxed text-pretty text-zinc-600">{lead}</p>
       <form class="mt-10" role="search" action={href('/suche', lang)} onsubmit={search}>
-        <label for="start-q" class="text-sm font-medium text-foreground">{s.searchLabel}</label>
-        <div class="mt-2 flex flex-col gap-2 sm:flex-row">
-          <div class="relative flex-1">
-            <Search
-              class="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-zinc-400"
-              aria-hidden="true"
-            />
-            <input
-              id="start-q"
-              name="q"
-              type="search"
-              autocomplete="off"
-              bind:value={q}
-              placeholder={s.searchPlaceholder}
-              class="h-12 w-full rounded-lg border border-input bg-white pr-3 pl-11 text-base shadow-xs outline-none placeholder:text-zinc-400 focus-visible:border-zinc-900 focus-visible:ring-4 focus-visible:ring-ring/15"
-            />
-          </div>
+        <div class="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <CommuneSearch
+            {communes}
+            bind:query={q}
+            search={{ label: s.searchLabel, placeholder: s.searchPlaceholder }}
+          />
           <Button type="submit" class="h-12 px-6 shadow-xs hover:bg-brand-dark"
             >{t.searchButton}</Button
           >
@@ -162,31 +181,7 @@
       </form>
       <p class="mt-10 text-sm leading-6 text-muted-foreground">{s.machineNote}</p>
     </div>
-    <figure class="film min-w-0">
-      <div class="relative overflow-hidden rounded-xl border border-border bg-zinc-50">
-        <!-- the film has no sound; the caption says what it shows -->
-        <video
-          bind:this={film}
-          class="block aspect-video w-full object-cover"
-          src="/film/tractanda-de.mp4"
-          poster="/film/tractanda-de-poster.jpg"
-          muted
-          loop
-          playsinline
-          preload="metadata"
-          aria-label={s.filmCaption}
-          onplay={() => (playing = true)}
-          onpause={() => (playing = false)}
-        ></video>
-        <button
-          type="button"
-          onclick={toggleFilm}
-          class="absolute right-3 bottom-3 rounded-md bg-white/90 px-2.5 py-1 text-xs font-medium text-zinc-700 shadow-xs ring-1 ring-border outline-none hover:bg-white focus-visible:ring-2 focus-visible:ring-ring"
-          >{playing ? s.pause : s.play}</button
-        >
-      </div>
-      <figcaption class="mt-3 text-sm text-muted-foreground">{s.filmCaption}</figcaption>
-    </figure>
+    {#if wide.current}{@render filmFigure()}{/if}
   </div>
 </section>
 
@@ -264,6 +259,11 @@
     </nav>
   </div>
 </section>
+
+<!-- on a phone the film would stand between the search and the communes -->
+{#if !wide.current}<section class="border-t border-border">
+    <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6">{@render filmFigure()}</div>
+  </section>{/if}
 
 <!-- Code, data, paper and API, on a grey band -->
 <section id="offen" class="border-t border-border bg-zinc-50">

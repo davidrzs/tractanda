@@ -275,6 +275,8 @@ def pages(query):
     filters = {k: v[0] for k, v in query.items() if k in keys and v[0]}
     section = query.get("section", [""])[0]
     family = query.get("family", [""])[0]
+    left_out = set(query.get("exclude_section", [""])[0].split(","))
+    newest = query.get("sort", [""])[0] == "newest"
     offset = int(query.get("offset", ["0"])[0])
     limit = min(int(query.get("limit", ["10"])[0]), 50)
     by_sha = {d["sha256"]: d for d in DOCUMENTS}
@@ -288,6 +290,8 @@ def pages(query):
             continue
         if family and family not in [s["family"] for s in holding]:
             continue
+        if {s["type"] for s in holding} & left_out:
+            continue
         spans = [[m.span() for m in re.finditer(t, fold(text))] for t in terms]
         if all(spans):
             marks = sorted(span for found in spans for span in found)
@@ -300,6 +304,8 @@ def pages(query):
     for hit in hits[:CAP]:
         found.setdefault(hit[1], []).append(hit)
     docs = [by_sha[sha] for sha in found]
+    if newest:
+        docs.sort(key=lambda d: d["date"] or "", reverse=True)
     communes = {}
     for d in docs:
         for c in d["communes"]:

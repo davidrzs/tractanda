@@ -1,4 +1,6 @@
 // The document list's state, kept in the page's URL query so that a filtered view can be linked.
+import { isQuestion } from './ask';
+import type { Document } from './types';
 export const PAGE_SIZE = 20;
 // The most matching pages a full-text search ranks (server/API.md, `GET /api/pages`).
 export const TEXT_CAP = 20000;
@@ -16,11 +18,15 @@ export const FILTERS = [
 ] as const;
 // `terms`: the words the list searches when they are not the visitor's own: the full-text search the
 // answer above the results made (search page), set when the visitor's words found nothing.
-// `exact`: the visitor asked for their own words; the list then keeps them.
+// `exact`: the visitor asked for their own words; the list then keeps them as typed.
+// `sort`: `newest`, else the best match first; `without`: `budgets` leaves out the pages of budgets
+// and accounts, whose tables name every topic. Both for the full-text search only.
 export type Filters = Record<(typeof FILTERS)[number], string> & {
   offset: number;
   terms: string;
   exact: boolean;
+  sort: string;
+  without: string;
 };
 
 export function readFilters(url: URL): Filters {
@@ -39,7 +45,9 @@ export function readFilters(url: URL): Filters {
     commune: /^\d+$/.test(commune) ? commune : '',
     offset: Math.max(0, Math.floor(Number(url.searchParams.get('offset')) || 0)),
     terms: get('terms'),
-    exact: get('exact') === '1'
+    exact: get('exact') === '1',
+    sort: get('sort') === 'newest' ? 'newest' : '',
+    without: get('without') === 'budgets' ? 'budgets' : ''
   };
 }
 
@@ -56,19 +64,50 @@ export function documentQuery(filters: Filters, commune?: string) {
   return query;
 }
 
+// The full-text search matches words as written, so "Hallenbad" alone misses
+// "Hallenbadsanierung": a plain word of at least four letters gets the search's `*`. Words typed in
+// the search's own syntax ("a phrase", word*, OR, brackets) and questions stay as they are.
+export function widened(q: string) {
+  if (/["*()]/.test(q) || /(?:^|\s)(?:OR|AND|NOT)(?:\s|$)/.test(q) || isQuestion(q)) return q;
+  return q.replace(/\S+/g, (word) => (/^\p{L}{4,}$/u.test(word) ? `${word}*` : word));
+}
+
+// The words the full-text search is asked for.
+export const searched = (filters: Filters) =>
+  filters.terms || (filters.exact ? filters.q : widened(filters.q));
+
 // The /api/pages query (full-text search): the words first, then the filters that are set. Pages
 // have no first part: `first_family` applies to the document list only.
 export function textQuery(filters: Filters) {
   const query = new URLSearchParams();
   for (const key of FILTERS)
     if (filters[key] && key !== 'first_family') query.set(key, filters[key]);
-  if (filters.terms) query.set('q', filters.terms);
+  if (filters.q) query.set('q', searched(filters));
+  if (filters.without && budgetsOptional(filters)) query.set('exclude_section', 'accounts,budget');
+  if (filters.sort) query.set('sort', filters.sort);
   query.set('offset', String(filters.offset));
   query.set('limit', String(PAGE_SIZE));
   return query;
 }
 
 export const filtered = (filters: Filters) => FILTERS.some((key) => filters[key]);
+// a filter besides the words
+export const narrowed = (filters: Filters) => FILTERS.some((key) => key !== 'q' && filters[key]);
+// whether leaving out budgets and accounts makes sense: not when a part or a family is chosen
+export const budgetsOptional = (filters: Filters) => !filters.section && !filters.family;
+
+// The newest documents for a commune's overview: without the files many communes publish (a poster
+// of the army, a federal form), and one of several with the same title and date.
+export function newestOf(items: Document[], count: number) {
+  const seen = new Set<string>();
+  const own = items.filter((doc) => {
+    const key = `${doc.title?.trim().toLowerCase() || doc.sha256}|${doc.date ?? doc.year}`;
+    if (doc.communes.length > 2 || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  return (own.length ? own : items).slice(0, count);
+}
 
 // Text as runs of plain and marked text; `ranges` are [start, end) offsets in code points
 // (Array.from). Svelte writes each run as text: nothing in it is read as HTML.

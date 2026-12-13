@@ -10,7 +10,10 @@
   import { page } from '$app/state';
   import Rss from '@lucide/svelte/icons/rss';
   import Search from '@lucide/svelte/icons/search';
+  import { MediaQuery } from 'svelte/reactivity';
   let { data, children } = $props();
+  // the map stands beside the head; on narrower screens it would push the content down and is left out
+  const wide = new MediaQuery('min-width: 1024px');
   let lang = $derived((page.params.lang || 'de') as Lang);
   let t = $derived(copy[lang]);
   let k = $derived(texts[lang]);
@@ -162,11 +165,11 @@
           role="search"
           onsubmit={search}
         >
-          <div class="flex flex-col gap-2 sm:flex-row">
-            <div class="relative flex-1">
+          <div class="flex gap-2">
+            <div class="relative min-w-0 flex-1">
               <label for="commune-text-search" class="sr-only">{t.communeSearch}</label>
               <Search
-                class="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground"
+                class="pointer-events-none absolute top-1/2 left-3.5 size-5 -translate-y-1/2 text-muted-foreground max-sm:hidden"
                 aria-hidden="true"
               />
               <Input
@@ -177,13 +180,17 @@
                 maxlength={500}
                 bind:value={q}
                 placeholder={k.searchPlaceholder.replace('{name}', c.name)}
-                class="h-11 bg-background pr-3 pl-11 text-base md:text-base"
+                class="h-11 bg-background pr-3 pl-3 text-base sm:pl-11 md:text-base"
               />
             </div>
             <input type="hidden" name="commune" value={c.bfs_id} />
-            <Button type="submit" class="h-11 px-6">{t.searchButton}</Button>
+            <Button type="submit" class="h-11 px-3 sm:px-6"
+              ><Search class="size-5 sm:hidden" aria-hidden="true" /><span class="max-sm:sr-only"
+                >{t.searchButton}</span
+              ></Button
+            >
           </div>
-          {#if quickQuestions.length}<div class="commune-examples mt-3 text-sm">
+          {#if quickQuestions.length}<div class="commune-examples mt-3 text-sm max-sm:hidden">
               <p class="text-muted-foreground">{k.examples}</p>
               <ul class="mt-1 space-y-1">
                 {#each quickQuestions as example (example)}<li>
@@ -206,16 +213,19 @@
           </p>
         </form>{/if}
     </div>
-    <div class="lg:col-span-4">
-      <div class="mini-map max-w-md lg:max-w-none">
-        <Map communes={[{ ...c, register_status: null, register_note: null }]} compact />
-      </div>
-    </div>
+    {#if wide.current}<div class="lg:col-span-4">
+        <div class="mini-map">
+          <Map communes={[{ ...c, register_status: null, register_note: null }]} compact />
+        </div>
+      </div>{/if}
   </div>
 
   <AccessNotice access={visibleAccess} {lang} />
 
-  <nav class="commune-tabs mt-12 flex gap-7 border-b border-border" aria-label={k.tabs.label}>
+  <nav
+    class="commune-tabs mt-5 flex sm:mt-12 gap-7 border-b border-border"
+    aria-label={k.tabs.label}
+  >
     {#each tabs as tab (tab.to)}<a
         href={tab.to}
         aria-current={tab.current ? 'page' : undefined}

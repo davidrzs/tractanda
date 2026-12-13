@@ -2,7 +2,8 @@
 // moves through the site, so that a filter, the next page or going back does not ask again.
 // Nothing is stored in the browser.
 //
-// A search made on this site's own pages asks by itself (`answerFor`). A search page opened from
+// A search made on this site's own pages asks by itself (`answerFor`) when it is a question or finds
+// nothing; other keywords get the button (suche/+page.svelte). A search page opened from
 // outside (a shared link, a link on another site), or changed there only by a filter, asks
 // nothing and offers a button (`offer`). So no other site can make its visitors spend the
 // chatbot's limits, or show them an answer it steered.

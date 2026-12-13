@@ -20,6 +20,12 @@ export const searchCopy: Record<
     hidePage: string;
     loadingPage: string;
     pageUnavailable: string;
+    toCommune: string;
+    moreHits: string;
+    moreSections: string;
+    withoutBudgets: string;
+    sort: string;
+    everywhere: string;
   }
 > = {
   de: {
@@ -38,7 +44,13 @@ export const searchCopy: Record<
     readHere: 'Seite hier lesen',
     hidePage: 'Ausblenden',
     loadingPage: 'Seite wird geladen …',
-    pageUnavailable: 'Seitentext nicht verfügbar.'
+    pageUnavailable: 'Seitentext nicht verfügbar.',
+    toCommune: 'Gemeinde',
+    moreHits: 'Weitere Stellen zeigen ({n})',
+    moreSections: '+ {n} weitere',
+    withoutBudgets: 'Ohne Budgets und Rechnungen',
+    sort: 'Sortieren',
+    everywhere: 'In allen Gemeinden suchen'
   },
   fr: {
     about: 'pour « {q} »',
@@ -56,7 +68,13 @@ export const searchCopy: Record<
     readHere: 'Lire la page ici',
     hidePage: 'Masquer',
     loadingPage: 'Chargement de la page …',
-    pageUnavailable: 'Texte de la page indisponible.'
+    pageUnavailable: 'Texte de la page indisponible.',
+    toCommune: 'Commune',
+    moreHits: 'Afficher les autres passages ({n})',
+    moreSections: '+ {n} autres',
+    withoutBudgets: 'Sans budgets ni comptes',
+    sort: 'Trier',
+    everywhere: 'Chercher dans toutes les communes'
   },
   it: {
     about: 'per «{q}»',
@@ -74,7 +92,13 @@ export const searchCopy: Record<
     readHere: 'Leggi la pagina qui',
     hidePage: 'Nascondi',
     loadingPage: 'Caricamento della pagina …',
-    pageUnavailable: 'Testo della pagina non disponibile.'
+    pageUnavailable: 'Testo della pagina non disponibile.',
+    toCommune: 'Comune',
+    moreHits: 'Mostra gli altri passaggi ({n})',
+    moreSections: '+ altri {n}',
+    withoutBudgets: 'Senza preventivi e consuntivi',
+    sort: 'Ordina',
+    everywhere: 'Cerca in tutti i comuni'
   },
   en: {
     about: 'for “{q}”',
@@ -92,6 +116,12 @@ export const searchCopy: Record<
     readHere: 'Read page here',
     hidePage: 'Hide',
     loadingPage: 'Loading page …',
-    pageUnavailable: 'Page text unavailable.'
+    pageUnavailable: 'Page text unavailable.',
+    toCommune: 'Municipality',
+    moreHits: 'Show more passages ({n})',
+    moreSections: '+ {n} more',
+    withoutBudgets: 'Without budgets and accounts',
+    sort: 'Sort',
+    everywhere: 'Search all municipalities'
   }
 };

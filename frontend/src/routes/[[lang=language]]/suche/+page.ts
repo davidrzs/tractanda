@@ -9,7 +9,11 @@ export async function load({ url, fetch }) {
   let notice: 'invalid' | 'unavailable' | null = null;
   if (filters.q) {
     const query = String(textQuery(filters));
-    const { status, data } = await apiOrStatus<TextPage>(fetch, `/pages?${query}`);
+    // every commune with a match, for the selector
+    const { status, data } = await apiOrStatus<TextPage>(
+      fetch,
+      `/pages?${query}&commune_facets=3000`
+    );
     if (data) return { results: data, filters, query, endpoint: '/api/pages', notice };
     if (status === 400) {
       const results: TextPage = {

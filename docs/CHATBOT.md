@@ -5,11 +5,13 @@ page: the search page (`frontend/src/routes/[[lang=language]]/suche/`) with
 `frontend/src/lib/AskAnswer.svelte` and `frontend/src/lib/answer.svelte.ts`. Endpoints and
 settings: `server/API.md`; running it in production: `deploy/server/README.md`.
 
-The start page's search box takes keywords and questions alike. Every search lands on the results
-page as before; above the list, a language model answers from the archive's documents, with links
-to the pages it rests on. When the visitor's own words find nothing (a whole question usually
-does not), the list shows the full-text search the answer made, with a link back to the exact
-words.
+The start page's search box takes keywords and questions alike; as one types it also suggests
+communes, and choosing one opens its page instead. Every search lands on the results page. For a
+question, and for words that find nothing, a language model answers above the list from the
+archive's documents, with links to the pages it rests on. For keywords that find something, the list
+comes first and the answer, which would push it down, is a button. When the visitor's own words find
+nothing (a whole question usually does not), the list shows the full-text search the answer made,
+with a link back to the exact words.
 
 ## How it works
 
@@ -37,8 +39,9 @@ The aim: money is capped, one attacker cannot use up what others need, and the e
 as a free general-purpose model. Checked by an attack test with a fake model (no money spent);
 its findings are fixed.
 
-1. **Only after a search on the site.** The answer starts by itself only after a search made on
-   the site's own pages (a history state set by the start page and the search form). A search page
+1. **Only after a search on the site.** The answer starts by itself only after a search made on the
+   site's own pages (a history state set by the start page and the search form), and only for a
+   question or words that find nothing (`isQuestion` in `frontend/src/lib/ask.ts`). A search page
    opened from outside (a shared link, a link or redirect from another site), or changed there by a
    filter, asks nothing and shows a button. No page may be framed by another site
    (`frame-ancestors 'self'`). So no other site can make its visitors spend the limits.

@@ -112,6 +112,38 @@ test('the commune finder ignores accents, umlaut spellings and punctuation', asy
   await expect(page.locator('.commune-search [role="option"]')).toHaveText([/Aeugst am Albis/]);
 });
 
+test('the start page’s search field suggests communes, and Enter still searches', async ({
+  page
+}) => {
+  await page.goto('/de');
+  const box = page.getByLabel('Ihre Gemeinde, ein Stichwort oder eine Frage');
+  const options = page.locator('form .suggestions [role="option"]');
+  // the canton behind the name counts
+  await box.fill('aeugst am albis zh');
+  await expect(options).toHaveText([/Aeugst am Albis/]);
+  // a keyword that is no commune suggests nothing and says nothing
+  await box.fill('Steuerfuss');
+  await expect(options).toHaveCount(0);
+  await expect(page.getByText('Keine Gemeinde im Archiv gefunden.')).toHaveCount(0);
+  // Enter searches the documents; the results lead to the commune of that name
+  await box.fill('Wetzikon');
+  await expect(options).toHaveText([/Wetzikon/]);
+  await box.press('Enter');
+  await expect(page).toHaveURL(/\/de\/suche\?q=Wetzikon$/);
+  const named = page.locator('.named-communes a');
+  await expect(named).toHaveText([/Gemeinde\s+Wetzikon ZH/]);
+  await named.click();
+  await expect(page).toHaveURL(/\/de\/gemeinden\/121$/);
+  // the menu leads to the finder; there a suggestion chosen with the arrow keys opens its page
+  await page.getByRole('link', { name: 'Gemeinden', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/de#gemeinden$/);
+  await expect(page.getByLabel('Gemeinde finden')).toBeInViewport();
+  await box.fill('Wetzi');
+  await box.press('ArrowDown');
+  await box.press('Enter');
+  await expect(page).toHaveURL(/\/de\/gemeinden\/121$/);
+});
+
 test('the status line follows what the crawler saw last', async ({ page }) => {
   // Affoltern is configured in the register, but its last check met rate limiting
   await page.goto('/de/gemeinden/2');

@@ -30,6 +30,9 @@ test('full-text search: matching pages, marks, filters, cap and paging', async (
   await expect(booklet.locator('h2')).toHaveText('Einladung zur Gemeindeversammlung');
   await expect(booklet.locator('.hits-count')).toHaveText('2 passende Seiten');
   const hits = booklet.locator('.hit');
+  // the best passage first, the others when asked for
+  await expect(hits).toHaveCount(1);
+  await booklet.getByRole('button', { name: 'Weitere Stellen zeigen (1)' }).click();
   await expect(hits.locator('.hit-meta')).toHaveText(['S. 11 ↗ · Protokoll', 'S. 13 ↗ · Budget']);
   await expect(hits.first().locator('a')).toHaveAttribute(
     'href',
@@ -48,7 +51,7 @@ test('full-text search: matching pages, marks, filters, cap and paging', async (
     `/original/${sha(2)}?page=5&commune=117`
   );
   await expect(page.locator('.as-data code')).toHaveText(
-    'GET /api/pages?q=Steuerfuss&offset=0&limit=20'
+    'GET /api/pages?q=Steuerfuss*&offset=0&limit=20'
   );
 
   // the facets of the search: canton and commune, the body without counts
@@ -57,8 +60,8 @@ test('full-text search: matching pages, marks, filters, cap and paging', async (
   const commune = page.getByLabel('Gemeinde', { exact: true });
   await expect(commune.locator('option')).toHaveText([
     'Alle Gemeinden',
-    'Wetzikon (21)',
-    'Hinwil (1)'
+    'Hinwil ZH (1)',
+    'Wetzikon ZH (21)'
   ]);
   const bodies = await page
     .getByLabel('Gremium', { exact: true })
@@ -83,11 +86,17 @@ test('full-text search: matching pages, marks, filters, cap and paging', async (
   await expect(rows).toHaveCount(1);
   await expect(page.locator('.capped')).toHaveCount(0);
   await expect(page.locator('.as-data code')).toHaveText(
-    'GET /api/pages?q=Steuerfuss&commune=117&offset=0&limit=20'
+    'GET /api/pages?q=Steuerfuss*&commune=117&offset=0&limit=20'
   );
   await canton.selectOption('ZH');
   await expect(page).toHaveURL(/\?q=Steuerfuss&canton=ZH&commune=117$/);
   await expect(rows).toHaveCount(1);
+  // the commune stands above the list, and taking the filters off keeps the words
+  await expect(page.locator('.active-commune')).toContainText('Gemeinde: Hinwil ZH');
+  await page.getByRole('link', { name: 'Filter zurücksetzen' }).click();
+  await expect(page).toHaveURL(/\/de\/suche\?q=Steuerfuss$/);
+  await expect(rows).toHaveCount(20);
+  await expect(page.getByRole('link', { name: 'Filter zurücksetzen' })).toHaveCount(0);
 
   // offsets count characters, not UTF-16 units: a character outside the BMP comes first
   await page.goto(`/de/suche?q=${encodeURIComponent('"crédit d’engagement"')}`);
@@ -137,6 +146,41 @@ test('a refused search, and the title search when the server has no index', asyn
   expect(errors).toEqual([]);
 });
 
+test('compounds, the exact words, budgets left out and the newest first', async ({ page }) => {
+  const request = page.locator('.as-data code');
+  // a plain word also finds the words it begins; the visitor may go back to the exact ones
+  await page.goto('/de/suche?q=Steuer');
+  await expect(page.locator('.result-count')).toHaveText(/^21\s+Ergebnisse zu «Steuer»/);
+  await page.locator('.exact-words').click();
+  await expect(page).toHaveURL(/\?q=Steuer&exact=1$/);
+  await expect(page.locator('.result-count')).toHaveText(/^0\s+Ergebnisse/);
+  // the search's own syntax and short words stay as typed
+  await page.goto(`/de/suche?q=${encodeURIComponent('"Tempo 30" OR Steuerfuss')}`);
+  await expect(request).toContainText('q=%22Tempo+30%22+OR+Steuerfuss&');
+  await page.goto('/de/suche?q=Tempo+30');
+  await expect(request).toContainText('q=Tempo*+30&');
+
+  await page.goto('/de/suche?q=Steuerfuss');
+  await page.getByLabel('Ohne Budgets und Rechnungen').check();
+  await expect(page).toHaveURL(/\?q=Steuerfuss&without=budgets$/);
+  await expect(request).toContainText('exclude_section=accounts%2Cbudget');
+  await expect(page.locator('.hit-meta', { hasText: /Budget|Jahresrechnung/ })).toHaveCount(0);
+  await page.getByLabel('Sortieren').selectOption('newest');
+  await expect(page).toHaveURL(/\?q=Steuerfuss&sort=newest&without=budgets$/);
+  await expect(request).toContainText('sort=newest');
+  // choosing a part makes the box pointless: it goes, and so does its filter
+  await page.getByLabel('Teil', { exact: true }).selectOption('minutes');
+  await expect(page.getByLabel('Ohne Budgets und Rechnungen')).toHaveCount(0);
+  await expect(request).not.toContainText('exclude_section');
+
+  // nothing in one commune: look in all of them
+  await page.goto('/de/suche?q=Investitionskredit&commune=117');
+  await expect(page.locator('.empty-state')).toBeVisible();
+  await page.getByRole('link', { name: 'In allen Gemeinden suchen' }).click();
+  await expect(page).toHaveURL(/\/de\/suche\?q=Investitionskredit$/);
+  await expect(page.locator('.document-row').first()).toBeVisible();
+});
+
 test('commune page search, title list of a commune, languages and phone', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -167,6 +211,10 @@ test('commune page search, title list of a commune, languages and phone', async 
   await page.goto('/fr/suche?q=Investitionskredit');
   await expect(page.getByLabel('Mot-clé ou question …')).toHaveValue('Investitionskredit');
   await expect(rows.first().locator('.hits-count')).toHaveText('2 pages correspondantes');
+  await rows
+    .first()
+    .getByRole('button', { name: /autres passages/ })
+    .click();
   await expect(rows.first().locator('.hit-meta')).toHaveText([
     'p. 3 ↗ · Préavis',
     'p. 11 ↗ · Procès-verbal'
@@ -195,6 +243,16 @@ test('commune page search, title list of a commune, languages and phone', async 
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
   ).toBeTruthy();
   await page.screenshot({ path: 'test-results/search-commune-mobile.png' });
+  // on a phone the documents stand on the first screen, without the map and with closed filters
+  await page.goto('/de/gemeinden/121/dokumente');
+  await expect(rows.first()).toBeVisible();
+  await expect(page.locator('.mini-map')).toHaveCount(0);
+  expect((await rows.first().boundingBox())!.y).toBeLessThan(844);
+  const section = page.getByLabel('Teil', { exact: true });
+  await expect(section).toBeHidden();
+  await page.getByRole('button', { name: 'Filter', exact: true }).click();
+  await section.selectOption('budget');
+  await expect(page).toHaveURL(/\?section=budget$/);
   expect(errors).toEqual([]);
 });
 

@@ -9,16 +9,20 @@
   let c = $derived(data.commune);
 </script>
 
-<section class="mt-8" aria-labelledby="documents-title">
+<!-- on a phone the list comes first: the tab already names it, and the note goes under it -->
+<section class="mt-5 flex flex-col sm:mt-8" aria-labelledby="documents-title">
   <h2
     id="documents-title"
     tabindex="-1"
-    class="scroll-mt-6 text-xl font-semibold tracking-tight outline-none"
+    class="scroll-mt-6 text-xl font-semibold tracking-tight outline-none max-sm:sr-only"
   >
     {t.documents}
   </h2>
-  <p class="mt-1 max-w-3xl text-sm text-muted-foreground">{t.gaps} {t.note}</p>
-  <div class="document-list mt-4">
+  <p class="mt-1 max-w-3xl text-sm text-muted-foreground max-sm:order-last max-sm:mt-6">
+    {t.gaps}
+    {t.note}
+  </p>
+  <div class="document-list sm:mt-4">
     <DocumentList
       results={data.results}
       filters={data.filters}

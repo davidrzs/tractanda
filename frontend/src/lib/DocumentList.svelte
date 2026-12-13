@@ -6,7 +6,14 @@
   import Search from '@lucide/svelte/icons/search';
   import DocumentRow from './DocumentRow.svelte';
   import { searchCopy } from './copy/search';
-  import { FILTERS, TEXT_CAP, filtered, type Filters } from './documents';
+  import {
+    FILTERS,
+    TEXT_CAP,
+    budgetsOptional,
+    narrowed,
+    searched,
+    type Filters
+  } from './documents';
   import { copy, fmt, href, label, type Lang } from './i18n';
   import {
     BODY_KINDS,
@@ -105,7 +112,12 @@
         key: 'commune',
         name: t.commune,
         all: t.allCommunes,
-        facet: text.facets.communes.map((c) => ({ value: c.bfs_id, count: c.count })),
+        // by name: with every commune listed, the most documents first would hide one's own
+        facet: text.facets.communes
+          .toSorted(
+            (a, b) => a.name.localeCompare(b.name, lang) || a.canton.localeCompare(b.canton)
+          )
+          .map((c) => ({ value: c.bfs_id, count: c.count })),
         order: null
       }
     ];
@@ -123,10 +135,12 @@
       listed.unshift({ value: filters[key], count: 0 });
     return listed;
   }
-  const communeName = (bfs: string) =>
-    text?.facets.communes.find((c) => String(c.bfs_id) === bfs)?.name ??
-    communes.find((c) => String(c.bfs_id) === bfs)?.name ??
-    bfs;
+  // with the canton: there are three communes called Aesch
+  const communeName = (bfs: string) => {
+    const same = (c: { bfs_id: number }) => String(c.bfs_id) === bfs;
+    const c = text?.facets.communes.find(same) ?? communes.find(same);
+    return c ? `${c.name} ${c.canton}` : bfs;
+  };
   const name = (key: Key, value: string | number | null) =>
     value === null
       ? t.noValue
@@ -141,7 +155,7 @@
     event.preventDefault();
     const data = new FormData(form);
     const query = new URLSearchParams();
-    for (const key of FILTERS) {
+    for (const key of [...FILTERS, 'sort', 'without']) {
       const value = String(data.get(key) ?? '').trim();
       if (value) query.set(key, value);
     }
@@ -174,7 +188,19 @@
     const search = String(query);
     return search ? `?${search}` : page.url.pathname;
   }
-  let set = $derived(selectors.filter((s) => filters[s.key]).length);
+  // without the filters, the words and their order kept
+  let resetLink = $derived.by(() => {
+    const query = new URLSearchParams();
+    for (const key of ['q', 'terms', 'exact', 'sort']) {
+      const value = page.url.searchParams.get(key);
+      if (value) query.set(key, value);
+    }
+    const search = String(query);
+    return search ? `?${search}` : page.url.pathname;
+  });
+  let set = $derived(selectors.filter((s) => filters[s.key]).length + (!wide && filters.q ? 1 : 0));
+  // the list looks for compounds too, which the visitor did not type
+  let wider = $derived(text && !filters.terms && searched(filters) !== filters.q);
   // "Page 2 of 5"
   let pageOf = $derived(
     more.pageOf
@@ -190,6 +216,23 @@
   const remove = 'rounded px-1 text-sm leading-none text-muted-foreground hover:text-foreground';
 </script>
 
+<!-- on a phone the filters are closed until asked for, so that the list comes first -->
+{#snippet toggle()}<button
+    type="button"
+    class={[
+      'inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-white px-3 text-sm font-medium shadow-xs hover:bg-muted',
+      wide ? 'lg:hidden' : 'sm:hidden'
+    ]}
+    aria-expanded={open}
+    aria-controls="document-selectors"
+    onclick={() => (open = !open)}
+    >{more.filters}{#if set}<span class="text-muted-foreground">({fmt(set, lang)})</span
+      >{/if}<ChevronDown
+      class={['size-4 text-muted-foreground transition-transform', open && 'rotate-180']}
+      aria-hidden="true"
+    /></button
+  >{/snippet}
+
 <div class={wide ? 'lg:grid lg:grid-cols-12 lg:gap-x-10' : ''}>
   <form
     class={[
@@ -200,8 +243,9 @@
     bind:this={form}
     onsubmit={submit}
   >
-    <div class={wide ? 'lg:col-[1/-1] lg:row-[1]' : ''}>
-      <div class={['flex flex-col gap-2 sm:flex-row', !wide && 'max-w-2xl']}>
+    {#if !wide}{@render toggle()}{/if}
+    <div class={wide ? 'lg:col-[1/-1] lg:row-[1]' : ['max-sm:mt-2', !open && 'max-sm:hidden']}>
+      <div class={['flex gap-2', !wide && 'max-w-2xl']}>
         <div class="relative min-w-0 flex-1">
           <Search
             class={[
@@ -228,9 +272,12 @@
           class={[
             'shrink-0 rounded-lg text-sm font-medium whitespace-nowrap shadow-xs outline-none focus-visible:ring-4',
             wide
-              ? 'h-11 bg-primary px-6 text-primary-foreground hover:bg-brand-dark focus-visible:ring-primary/25'
+              ? 'h-11 bg-primary px-3 text-primary-foreground hover:bg-brand-dark focus-visible:ring-primary/25 sm:px-6'
               : 'h-9 border border-border bg-white px-4 text-foreground hover:bg-muted focus-visible:ring-primary/15'
-          ]}>{button ?? t.filter}</button
+          ]}
+          >{#if wide}<Search class="size-5 sm:hidden" aria-hidden="true" /><span
+              class="max-sm:sr-only">{button ?? t.filter}</span
+            >{:else}{button ?? t.filter}{/if}</button
         >
       </div>
       {#if help}<div
@@ -242,19 +289,12 @@
       {#if above}{@render above()}{/if}
     </div>
 
-    <div class={wide ? 'mt-4 lg:col-[1/4] lg:row-[3] lg:mt-0 lg:self-start lg:pt-6' : 'mt-2'}>
-      {#if wide}<button
-          type="button"
-          class="inline-flex h-9 items-center gap-1.5 rounded-md border border-border bg-white px-3 text-sm font-medium shadow-xs hover:bg-muted lg:hidden"
-          aria-expanded={open}
-          aria-controls="document-selectors"
-          onclick={() => (open = !open)}
-          >{more.filters}{#if set}<span class="text-muted-foreground">({fmt(set, lang)})</span
-            >{/if}<ChevronDown
-            class={['size-4 text-muted-foreground transition-transform', open && 'rotate-180']}
-            aria-hidden="true"
-          /></button
-        >{/if}
+    <div
+      class={wide
+        ? 'mt-4 lg:col-[1/4] lg:row-[3] lg:mt-0 lg:self-start lg:pt-6'
+        : ['mt-2', !open && 'max-sm:hidden']}
+    >
+      {#if wide}{@render toggle()}{/if}
       <div
         id="document-selectors"
         class={wide
@@ -308,13 +348,14 @@
             >
           </p>{/if}
         <p class="mt-1 text-sm text-muted-foreground">
-          {#if filters.q}{`${text ? more.inText : more.inTitles} · `}{/if}{text
-            ? more.bestFirst
-            : more.newestFirst}
+          {#if filters.q}<span class={{ 'max-sm:hidden': wider }}
+              >{text ? more.inText : more.inTitles}{#if wider}{' · '}{/if}</span
+            >{/if}{#if wider}<a
+              class="exact-words rounded-sm underline decoration-zinc-300 underline-offset-4 hover:text-foreground"
+              href={exactLink}>{more.exactWords}</a
+            >{:else if !text}{`${filters.q ? ' · ' : ''}${more.newestFirst}`}{/if}
         </p>
-        {#if filters.family || filters.first_family || (!text && wide && filters.commune)}<div
-            class="mt-2 flex flex-wrap gap-2"
-          >
+        {#if narrowed(filters)}<div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2">
             {#each [['family', t.familyLabel], ['first_family', more.firstFamily]] as const as [key, name]}{#if filters[key]}<p
                   class="active-filter active-family {chip}"
                 >
@@ -331,12 +372,13 @@
                     title={t.removeFilter}>×</a
                   >
                 </p>{/if}{/each}
-            {#if !text && wide && filters.commune}<p class="active-filter active-commune {chip}">
-                <input
-                  type="hidden"
-                  name="commune"
-                  value={filters.commune}
-                />{t.communeFilter.replace('{name}', communeName(filters.commune))}
+            {#if wide && filters.commune}<p class="active-filter active-commune {chip}">
+                <!-- a full-text search has a selector of that name -->
+                {#if !text}<input
+                    type="hidden"
+                    name="commune"
+                    value={filters.commune}
+                  />{/if}{t.communeFilter.replace('{name}', communeName(filters.commune))}
                 <a
                   class={remove}
                   href={link('commune', '')}
@@ -344,12 +386,36 @@
                   title={t.removeFilter}>×</a
                 >
               </p>{/if}
+            <a
+              class="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              href={resetLink}>{t.reset}</a
+            >
           </div>{/if}
       </div>
-      {#if filtered(filters)}<a
-          class="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-          href={page.url.pathname}>{t.reset}</a
-        >{/if}
+      {#if text}<div
+          class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground"
+        >
+          {#if budgetsOptional(filters)}<label class="inline-flex items-center gap-2"
+              ><input
+                type="checkbox"
+                name="without"
+                value="budgets"
+                class="size-4 accent-primary"
+                checked={Boolean(filters.without)}
+                onchange={() => form.requestSubmit()}
+              />{more.withoutBudgets}</label
+            >{/if}
+          <select
+            name="sort"
+            aria-label={more.sort}
+            class="h-9 rounded-md border border-input bg-white px-2 text-foreground shadow-xs outline-none focus-visible:border-zinc-900 focus-visible:ring-3 focus-visible:ring-primary/15"
+            value={filters.sort}
+            onchange={() => form.requestSubmit()}
+            ><option value="">{more.bestFirst}</option><option value="newest"
+              >{more.newestFirst}</option
+            ></select
+          >
+        </div>{/if}
     </div>
   </form>
 
@@ -367,17 +433,21 @@
         family={text ? '' : filters.family || filters.first_family}
         hits={'pages' in doc ? doc.pages : undefined}
         matching={'matching_pages' in doc ? doc.matching_pages : undefined}
-        q={filters.q}
+        q={text ? searched(filters) : filters.q}
         fullText={!!text}
         from={filters.q ? 'search' : 'list'}
         position={filters.q ? filters.offset + i + 1 : undefined}
       />{:else}<div class="empty-state py-10">
         <h2 class="text-base font-medium">{empty ?? t.noResults}</h2>
         {#if filters.year}<p class="mt-2 text-sm text-muted-foreground">{t.unknownDate}</p>{/if}
-        {#if filtered(filters)}<a
-            class="mt-3 inline-block text-sm text-primary underline-offset-4 hover:underline"
-            href={page.url.pathname}>{t.reset}</a
-          >{/if}
+        {#if narrowed(filters)}<p class="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            {#if filters.q && wide && filters.commune}<a
+                class="text-primary underline-offset-4 hover:underline"
+                href={link('commune', '')}>{more.everywhere}</a
+              >{/if}<a class="text-primary underline-offset-4 hover:underline" href={resetLink}
+              >{t.reset}</a
+            >
+          </p>{/if}
       </div>{/each}
     {#if filters.offset > 0 || filters.offset + results.limit < results.total}<nav
         class="pagination mt-6 flex flex-wrap items-center gap-2 text-sm"

@@ -64,7 +64,7 @@ export const askCopy: Record<Lang, AskCopy> = {
       long: 'Für eine Antwort ist die Eingabe zu lang: höchstens 500 Zeichen.'
     },
     broken: 'Die Antwort konnte nicht geladen werden. Bitte die Seite neu laden.',
-    askButton: 'Diese Frage beantworten',
+    askButton: 'Antwort schreiben lassen',
     askHint: 'Ein Sprachmodell kann aus den Dokumenten eine Antwort schreiben.',
     continueIn: 'Weiterfragen in Claude oder ChatGPT:',
     connect: 'Tractanda verbinden',
@@ -112,7 +112,7 @@ export const askCopy: Record<Lang, AskCopy> = {
       long: 'Pour une réponse, la saisie est trop longue : 500 caractères au plus.'
     },
     broken: 'La réponse n’a pas pu être chargée. Rechargez la page.',
-    askButton: 'Répondre à cette question',
+    askButton: 'Faire rédiger une réponse',
     askHint: 'Un modèle de langage peut rédiger une réponse à partir des documents.',
     continueIn: 'Poursuivre dans Claude ou ChatGPT :',
     connect: 'Connecter Tractanda',
@@ -160,7 +160,7 @@ export const askCopy: Record<Lang, AskCopy> = {
       long: 'Per una risposta il testo è troppo lungo: al massimo 500 caratteri.'
     },
     broken: 'Non è stato possibile caricare la risposta. Ricaricate la pagina.',
-    askButton: 'Rispondere a questa domanda',
+    askButton: 'Far scrivere una risposta',
     askHint: 'Un modello linguistico può scrivere una risposta a partire dai documenti.',
     continueIn: 'Continuare in Claude o ChatGPT:',
     connect: 'Collegare Tractanda',
@@ -205,7 +205,7 @@ export const askCopy: Record<Lang, AskCopy> = {
       long: 'The text is too long for an answer: 500 characters at most.'
     },
     broken: 'The answer could not be loaded. Please reload the page.',
-    askButton: 'Answer this question',
+    askButton: 'Write an answer',
     askHint: 'A language model can write an answer from the documents.',
     continueIn: 'Continue in Claude or ChatGPT:',
     connect: 'Connect Tractanda',

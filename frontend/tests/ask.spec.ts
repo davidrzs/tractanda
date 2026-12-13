@@ -145,10 +145,35 @@ test('a search page opened from outside, or a filter there, asks nothing until c
   await page.locator('input[name="q"]').press('Enter');
   await expect(offer).toBeVisible();
   expect(asked).toEqual([]);
-  await offer.getByRole('button', { name: 'Diese Frage beantworten' }).click();
+  await offer.getByRole('button', { name: 'Antwort schreiben lassen' }).click();
   await expect(page.locator('.ask-answer strong')).toHaveText('Port');
   expect(asked).toHaveLength(1);
   expect(asked[0].solution).toBeTruthy();
+});
+
+test('keywords that find something are offered an answer, those that find nothing get one', async ({
+  page
+}) => {
+  const { asked } = await mock(page, (_, origin) => answered(origin));
+  const found = {
+    ...textPage(),
+    total: 1,
+    items: []
+  };
+  await page.route('**/api/pages?*', (route) => {
+    const q = new URL(route.request().url()).searchParams.get('q') ?? '';
+    return route.fulfill({ json: q.startsWith('Hallenbad') ? found : textPage() });
+  });
+  await page.goto('/de/suche');
+  const box = page.locator('input[name="q"]');
+  await box.fill('Hallenbad');
+  await box.press('Enter');
+  await expect(page.locator('.ask-offer')).toBeVisible();
+  expect(asked).toEqual([]);
+  await box.fill('Halenbad');
+  await box.press('Enter');
+  await expect(page.locator('.ask-answer strong')).toHaveText('Port');
+  expect(asked).toHaveLength(1);
 });
 
 test('a refusal leaves the list and says why; the chatbot off shows nothing', async ({ page }) => {
@@ -157,7 +182,7 @@ test('a refusal leaves the list and says why; the chatbot off shows nothing', as
     body: JSON.stringify({ detail: 'too many', reason: 'visitor' })
   }));
   await page.goto('/fr/suche?q=Zone+30');
-  await page.getByRole('button', { name: 'Répondre à cette question' }).click();
+  await page.getByRole('button', { name: 'Faire rédiger une réponse' }).click();
   await expect(page.locator('.answer-problem')).toHaveText(
     'Vous avez reçu le nombre maximal de réponses pour aujourd’hui ; la recherche continue de fonctionner.'
   );

@@ -94,7 +94,6 @@ export const copy = {
       'Titel, Gremium, Datum und Teile stammen aus einer automatischen Klassifikation durch ein Sprachmodell und sind nicht von Personen geprüft.',
     classificationLink: 'Zur Klassifikation',
     runLink: 'Klassifikation',
-    contains: 'Enthält:',
     fiscalYear: 'Rechnungsjahr {year}',
     openAt: 'bei S. {n} öffnen',
     asData: 'Diese Liste als Daten:',
@@ -119,7 +118,7 @@ export const copy = {
     unknownDate: 'Nicht datierte PDFs erscheinen ohne Jahresfilter.',
     textSearch: 'Stichwort oder Frage …',
     textHelp:
-      'Alle Wörter müssen auf der Seite vorkommen. "Wörter in Anführungszeichen" suchen genau diese Folge. Wort* findet alle Wörter, die so beginnen, auch Zusammensetzungen: Kunstrasen* findet Kunstrasenplatz. OR findet das eine oder das andere: Kunstrasen* OR "gazon synthétique". Klammern gruppieren; NEAR(Kunstrasen Kredit) findet Wörter nahe beieinander.',
+      'Alle Wörter müssen auf der Seite vorkommen. "Wörter in Anführungszeichen" suchen genau diese Folge. Ein Wort ab vier Buchstaben findet auch, was so beginnt: Kunstrasen findet Kunstrasenplatz. In Anführungszeichen oder mit OR gilt das nur mit Sternchen: Kunstrasen*. OR findet das eine oder das andere: Kunstrasen* OR "gazon synthétique". Klammern gruppieren; NEAR(Kunstrasen Kredit) findet Wörter nahe beieinander.',
     textScope:
       'Durchsucht werden Protokolle, Beschlüsse, Abstimmungsergebnisse, Budgets, Jahresrechnungen, Anträge, Traktandenlisten und Vorstösse. Der Text ist maschinell ausgelesen und nicht geprüft.',
     textUnavailable:
@@ -219,7 +218,6 @@ export const copy = {
       'Les titres, organes, dates et parties proviennent d’une classification automatique par un modèle de langage et n’ont pas été vérifiés par une personne.',
     classificationLink: 'À propos de la classification',
     runLink: 'Classification',
-    contains: 'Contient :',
     fiscalYear: 'Exercice {year}',
     openAt: 'ouvrir à la p. {n}',
     asData: 'Cette liste en données :',
@@ -244,7 +242,7 @@ export const copy = {
     unknownDate: 'Les PDF non datés apparaissent sans filtre par année.',
     textSearch: 'Mot-clé ou question …',
     textHelp:
-      'Tous les mots doivent figurer sur la page. "Des mots entre guillemets" cherchent exactement cette suite. mot* trouve tous les mots qui commencent ainsi. OR trouve l’un ou l’autre : "gazon synthétique" OR Kunstrasen*. Les parenthèses regroupent ; NEAR(gazon crédit) trouve des mots proches l’un de l’autre.',
+      'Tous les mots doivent figurer sur la page. "Des mots entre guillemets" cherchent exactement cette suite. Un mot d’au moins quatre lettres trouve aussi ceux qui commencent ainsi : piscine trouve piscines. Entre guillemets ou avec OR, seulement avec un astérisque : piscine*. OR trouve l’un ou l’autre : "gazon synthétique" OR Kunstrasen*. Les parenthèses regroupent ; NEAR(gazon crédit) trouve des mots proches l’un de l’autre.',
     textScope:
       'La recherche couvre les procès-verbaux, décisions, résultats de scrutin, budgets, comptes, préavis, ordres du jour et interventions des membres. Le texte est extrait automatiquement et n’a pas été vérifié.',
     textUnavailable:
@@ -343,7 +341,6 @@ export const copy = {
       'Titoli, organi, date e parti provengono da una classificazione automatica con un modello linguistico e non sono stati verificati da una persona.',
     classificationLink: 'Sulla classificazione',
     runLink: 'Classificazione',
-    contains: 'Contiene:',
     fiscalYear: 'Esercizio {year}',
     openAt: 'apri a p. {n}',
     asData: 'Questo elenco come dati:',
@@ -368,7 +365,7 @@ export const copy = {
     unknownDate: 'I PDF senza data appaiono senza filtro per anno.',
     textSearch: 'Parola chiave o domanda …',
     textHelp:
-      'Tutte le parole devono comparire nella pagina. "Parole tra virgolette" cercano esattamente questa sequenza. parola* trova tutte le parole che iniziano così. OR trova l’una o l’altra: "campo sintetico" OR Kunstrasen*. Le parentesi raggruppano; NEAR(campo credito) trova parole vicine.',
+      'Tutte le parole devono comparire nella pagina. "Parole tra virgolette" cercano esattamente questa sequenza. Una parola di almeno quattro lettere trova anche quelle che iniziano così: Kunstrasen trova Kunstrasenplatz. Tra virgolette o con OR, solo con un asterisco: Kunstrasen*. OR trova l’una o l’altra: "campo sintetico" OR Kunstrasen*. Le parentesi raggruppano; NEAR(campo credito) trova parole vicine.',
     textScope:
       'La ricerca copre verbali, risoluzioni, risultati di scrutinio, preventivi, consuntivi, messaggi, ordini del giorno e atti parlamentari. Il testo è estratto automaticamente e non è stato verificato.',
     textUnavailable:
@@ -466,7 +463,6 @@ export const copy = {
       'Title, body, date and parts come from an automatic classification by a language model and have not been checked by a person.',
     classificationLink: 'About the classification',
     runLink: 'Classification',
-    contains: 'Contains:',
     fiscalYear: 'Financial year {year}',
     openAt: 'open at p. {n}',
     asData: 'This list as data:',
@@ -491,7 +487,7 @@ export const copy = {
     unknownDate: 'Undated PDFs appear only without a year filter.',
     textSearch: 'Keyword or question …',
     textHelp:
-      'All words must appear on the page. "Words in quotes" search for exactly this sequence. word* finds all words that begin this way, compounds too: Kunstrasen* finds Kunstrasenplatz. OR finds either: Kunstrasen* OR "gazon synthétique". Parentheses group; NEAR(Kunstrasen Kredit) finds words close together.',
+      'All words must appear on the page. "Words in quotes" search for exactly this sequence. A word of four letters or more also finds words that begin with it: Kunstrasen finds Kunstrasenplatz. In quotes or with OR it does so only with an asterisk: Kunstrasen*. OR finds either: Kunstrasen* OR "gazon synthétique". Parentheses group; NEAR(Kunstrasen Kredit) finds words close together.',
     textScope:
       'The search covers minutes, decisions, vote results, budgets, annual accounts, proposals, agendas and members’ motions. The text is read automatically and has not been checked.',
     textUnavailable:

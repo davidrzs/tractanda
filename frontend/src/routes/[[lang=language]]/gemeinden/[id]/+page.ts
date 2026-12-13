@@ -18,7 +18,8 @@ export async function load({ params, url, parent, fetch }) {
       ? apiOptional(fetch, `/cantons/${commune.canton}/finances`)
       : Promise.resolve(null),
     commune.documents > 0
-      ? apiOptional(fetch, `/documents?commune=${params.id}&limit=5`)
+      ? // more than the five shown: some are left out (documents.ts `newestOf`)
+        apiOptional(fetch, `/documents?commune=${params.id}&limit=20`)
       : Promise.resolve(null)
   ]);
   return { finances, cantonFinances, latest };

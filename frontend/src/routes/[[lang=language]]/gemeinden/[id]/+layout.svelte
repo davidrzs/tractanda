@@ -26,16 +26,23 @@
       : s.startsWith('blocked')
         ? 'bg-amber-500'
         : 'bg-zinc-400';
+  // Only surface robots.txt restrictions on populated communes; transient crawler errors
+  // (technical_error, rate_limited, robots_unavailable) are shown only when the commune has no
+  // documents yet so a single network hiccup does not put a warning banner above a full archive.
+  let visibleAccess = $derived(
+    (c.access || []).filter(
+      (a) => a.status === 'restricted' || Boolean(a.restricted_at) || !c.documents
+    )
+  );
   // One status line. What the crawler saw last outranks the register's entry, so the line never
   // says "collected" above a notice that collecting fails; a configured commune without documents
   // says so.
   let line = $derived.by(() => {
-    const live = (c.access || []).filter((a) => !a.stale);
+    const live = visibleAccess.filter((a) => !a.stale);
     const seen = live[0]?.checked_at;
     if (live.some((a) => a.status === 'restricted'))
       return { label: t.accessRestricted, dot: 'bg-amber-500', date: seen };
-    if (live.some((a) => a.status === 'rate_limited' || a.status === 'robots_unavailable'))
-      return { label: k.disturbed, dot: 'bg-amber-500', date: seen };
+    if (live.length) return { label: k.disturbed, dot: 'bg-amber-500', date: seen };
     if (!register) return null;
     if (register.status === 'configured' && !c.documents)
       return { label: k.noDocumentsYet, dot: 'bg-zinc-400', date: register.checked };
@@ -206,7 +213,7 @@
     </div>
   </div>
 
-  <AccessNotice access={c.access || []} {lang} />
+  <AccessNotice access={visibleAccess} {lang} />
 
   <nav class="commune-tabs mt-12 flex gap-7 border-b border-border" aria-label={k.tabs.label}>
     {#each tabs as tab (tab.to)}<a

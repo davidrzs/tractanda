@@ -36,7 +36,7 @@ COMMUNES = [
     (2, "Affoltern am Albis", "configured", [access("rate_limited")]),
     (3, "Bonstetten", "configured", [access("restricted", stale=True)]),
     (4, "Hausen am Albis", "blocked_robots", []),
-    (117, "Hinwil", "configured", []),
+    (117, "Hinwil", "configured", [access("technical_error")]),
     (121, "Wetzikon", "blocked_robots", [access("restricted")]),
 ]
 NAMES = {bfs: name for bfs, name, _, _ in COMMUNES}

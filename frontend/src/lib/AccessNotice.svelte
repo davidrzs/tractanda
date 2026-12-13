@@ -7,6 +7,15 @@
   let restricted = $derived(access.some((a) => a.status === 'restricted' && !a.stale));
   const link =
     'rounded-sm text-foreground underline decoration-border underline-offset-4 outline-none hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring';
+  function message(a: Access) {
+    if (a.status === 'restricted' && !a.stale) return t.accessNotice;
+    if (a.restricted_at) return t.accessEarlier;
+    if (a.status === 'rate_limited') return t.accessRate;
+    if (a.status === 'robots_unavailable') return t.accessUnavailable;
+    return t.accessTemporary;
+  }
+  const showRobots = (a: Access) =>
+    a.status === 'restricted' || a.status === 'robots_unavailable' || Boolean(a.restricted_at);
 </script>
 
 {#if access.length}
@@ -15,40 +24,30 @@
     aria-label={restricted ? t.accessRestricted : t.accessTemporary}
   >
     <Info class="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-    <div class="min-w-0">
-      <p>
-        {restricted
-          ? t.accessNotice
-          : access.some((a) => a.restricted_at)
-            ? t.accessEarlier
-            : t.accessTemporary}
-      </p>
-      <details class="mt-1">
-        <summary
-          class="w-fit cursor-pointer rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          >{t.accessChecked}: {when(access[0].checked_at, lang)}</summary
-        >
-        <ul class="mt-2 space-y-2 text-muted-foreground">
-          {#each access as a}
-            <li>
-              {#if a.status === 'rate_limited'}<p>
-                  {t.accessRate}
-                </p>{:else if a.status === 'robots_unavailable'}<p>{t.accessUnavailable}</p>{/if}
-              {#if a.restricted_at && a.status !== 'restricted'}<p>{t.accessEarlier}</p>{/if}
-              {#if a.stale}<p>{t.accessStale}</p>{/if}
-              <p>
-                <a class={link} href={a.source_url} target="_blank" rel="noreferrer"
-                  >{t.accessSource} ↗</a
-                >
-                ·
-                <a class={link} href={a.robots_url} target="_blank" rel="noreferrer">robots.txt ↗</a
-                >
-                · {t.accessChecked}: {when(a.checked_at, lang)}
-              </p>
-            </li>
-          {/each}
-        </ul>
-      </details>
-    </div>
+    <ul class="min-w-0 space-y-2">
+      {#each access as a}
+        <li>
+          <p>{message(a)}</p>
+          {#if a.stale}<p class="mt-0.5 text-muted-foreground">{t.accessStale}</p>{/if}
+          <p class="mt-1 text-xs text-muted-foreground">
+            {#if access.length > 1}<a
+                class={link}
+                href={a.source_url}
+                target="_blank"
+                rel="noreferrer">{t.accessSource} ↗</a
+              >
+              ·
+            {/if}{#if showRobots(a)}<a
+                class={link}
+                href={a.robots_url}
+                target="_blank"
+                rel="noreferrer">robots.txt ↗</a
+              >
+              ·
+            {/if}{t.accessChecked}: {when(a.checked_at, lang)}
+          </p>
+        </li>
+      {/each}
+    </ul>
   </aside>
 {/if}

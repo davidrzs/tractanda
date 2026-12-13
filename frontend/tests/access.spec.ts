@@ -25,28 +25,31 @@ test('coverage counts, hatching, map captions and empty commune pages', async ({
   await empty.click();
   await expect(page.locator('h1')).toHaveText('Aeugst am Albis');
   await expect(page.locator('.access-notice')).toContainText('robots.txt');
-  await page.locator('.access-notice summary').click();
   await expect(page.locator('.access-notice a').last()).toHaveAttribute(
     'href',
     'https://commune.example/robots.txt'
   );
+  // the checked date appears once, never duplicated inside a nested disclosure
+  const noticeText = (await page.locator('.access-notice').textContent()) ?? '';
+  expect(noticeText.match(/Zuletzt geprüft/g)?.length).toBe(1);
   await expect(page.locator('.empty-state')).toContainText('noch keine Dokumente');
   await page.getByRole('link', { name: 'FR', exact: true }).click();
   await expect(page.locator('.access-notice')).toContainText('collecte automatique');
   await page.getByRole('link', { name: 'IT', exact: true }).click();
   await expect(page.locator('.access-notice')).toContainText('raccolta automatica');
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.locator('.access-notice summary').click();
   await page.screenshot({ path: 'test-results/access-commune-mobile.png', fullPage: true });
   await expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     .toBeTruthy();
   await page.goto('/de/gemeinden/2');
-  await page.locator('.access-notice summary').click();
   await expect(page.locator('.access-notice')).toContainText('begrenzt zurzeit die Anfragen');
   await page.goto('/de/gemeinden/3');
-  await page.locator('.access-notice summary').click();
   await expect(page.locator('.access-notice')).toContainText('älter als sieben Tage');
+  // a commune with documents does not display transient crawler errors as a warning box
+  await page.goto('/de/gemeinden/117');
+  await expect(page.locator('.status-line')).toContainText('Wird gesammelt');
+  await expect(page.locator('.access-notice')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

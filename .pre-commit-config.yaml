@@ -18,7 +18,7 @@ repos:
       - id: detect-private-key
       - id: check-added-large-files
         args: [--maxkb=600] # ch-map.json is 577 KB
-        exclude: ^data/(communes|linked-sources)\.yaml$ # the source lists are large text configuration
+        exclude: ^(data/(communes|linked-sources)\.yaml|frontend/static/film/.*\.mp4)$ # large text configuration and start-page films
   - repo: local
     hooks:
       - id: lint-communes

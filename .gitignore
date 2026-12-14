@@ -52,3 +52,4 @@ CLAUDE.local.md
 # the how-tos in docs/ stay local; only docs/CHATBOT.md is in git
 docs/*
 !docs/CHATBOT.md
+server/data/logs/usage.sqlite3

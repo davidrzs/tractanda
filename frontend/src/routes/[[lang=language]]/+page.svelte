@@ -82,6 +82,7 @@
   // the film stands beside the search on wide screens, under the communes on others; it plays muted
   // in a loop, and stays still for people who ask for less motion
   const wide = new MediaQuery('min-width: 1024px');
+  let filmLang = $derived(lang === 'en' ? 'en' : 'de');
   let film = $state<HTMLVideoElement>();
   let playing = $state(false);
   function toggleFilm() {
@@ -106,19 +107,21 @@
   <figure class="film min-w-0">
     <div class="relative overflow-hidden rounded-xl border border-border bg-zinc-50">
       <!-- the film has no sound; the caption says what it shows -->
-      <video
-        bind:this={film}
-        class="block aspect-video w-full object-cover"
-        src="/film/tractanda-de.mp4"
-        poster="/film/tractanda-de-poster.jpg"
-        muted
-        loop
-        playsinline
-        preload="metadata"
-        aria-label={s.filmCaption}
-        onplay={() => (playing = true)}
-        onpause={() => (playing = false)}
-      ></video>
+      {#key filmLang}
+        <video
+          bind:this={film}
+          class="block aspect-video w-full object-cover"
+          src={`/film/tractanda-${filmLang}.mp4`}
+          poster={`/film/tractanda-${filmLang}-poster.jpg`}
+          muted
+          loop
+          playsinline
+          preload="metadata"
+          aria-label={s.filmCaption}
+          onplay={() => (playing = true)}
+          onpause={() => (playing = false)}
+        ></video>
+      {/key}
       <button
         type="button"
         onclick={toggleFilm}

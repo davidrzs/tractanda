@@ -1,0 +1,5 @@
+node_modules/
+# stills of the site and pages of the originals (npm run capture, npm run originals)
+public/
+# rendered films
+out/

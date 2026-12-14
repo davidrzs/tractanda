@@ -16,6 +16,7 @@
    ledger of released versions (`releases.csv`). Crawl state and documents live in `DATA_DIR`,
    outside git.
 5. `docs/CHATBOT.md`: the design of the answers above the search results.
+6. `film/`: the films about the site, rendered from screenshots (`film/README.md`).
 
 ## Crawling
 

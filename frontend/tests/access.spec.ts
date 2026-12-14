@@ -163,3 +163,24 @@ test('communes without financial figures hide the tab and redirect direct links'
   await expect(page).toHaveURL(/\/fr\/gemeinden\/1$/);
   await expect(page.locator('a[href$="/finanzen"]')).toHaveCount(0);
 });
+
+test('the English start page shows the English film, other languages the German one', async ({
+  page
+}) => {
+  await page.goto('/de');
+  await expect(page.locator('.film video')).toHaveAttribute('src', '/film/tractanda-de.mp4');
+  await expect(page.locator('.film video')).toHaveAttribute(
+    'poster',
+    '/film/tractanda-de-poster.jpg'
+  );
+  await page.getByRole('link', { name: 'EN', exact: true }).click();
+  await expect(page).toHaveURL(/\/en$/);
+  await expect(page.locator('.film video')).toHaveAttribute('src', '/film/tractanda-en.mp4');
+  await expect(page.locator('.film video')).toHaveAttribute(
+    'poster',
+    '/film/tractanda-en-poster.jpg'
+  );
+  await page.getByRole('link', { name: 'FR', exact: true }).click();
+  await expect(page).toHaveURL(/\/fr$/);
+  await expect(page.locator('.film video')).toHaveAttribute('src', '/film/tractanda-de.mp4');
+});

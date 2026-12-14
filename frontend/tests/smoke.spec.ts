@@ -34,6 +34,11 @@ test('map, commune navigation, document list, original sources and language cont
   ).toHaveText('AI & Economics Lab');
   await expect(page.locator('.site-footer .eth-logo img')).toHaveAttribute('alt', 'ETH Zürich');
   await expect(page.locator('.site-header .eth-logo img')).toBeVisible();
+  await expect(page.locator('.film video')).toHaveAttribute('src', '/film/tractanda-de.mp4');
+  await expect(page.locator('.film video')).toHaveAttribute(
+    'poster',
+    '/film/tractanda-de-poster.jpg'
+  );
   await page.screenshot({ path: 'test-results/home-desktop.png', fullPage: true });
   await page.getByLabel('Gemeinde finden').fill('Wetzikon');
   await page.locator('.suggestions a').first().click();
@@ -77,6 +82,12 @@ test('map, commune navigation, document list, original sources and language cont
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
   ).toBeTruthy();
   await page.screenshot({ path: 'test-results/home-mobile.png', fullPage: true });
+  await page.goto('/en');
+  await expect(page.locator('.film video')).toHaveAttribute('src', '/film/tractanda-en.mp4');
+  await expect(page.locator('.film video')).toHaveAttribute(
+    'poster',
+    '/film/tractanda-en-poster.jpg'
+  );
   expect(errors).toEqual([]);
 });
 

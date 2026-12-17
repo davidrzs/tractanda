@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from opencommune.config import Settings
+from tractanda.config import Settings
 
 
 def test_configuration_defaults_to_data_dir():

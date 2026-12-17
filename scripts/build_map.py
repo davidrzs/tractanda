@@ -21,7 +21,7 @@ import math
 import sys
 from pathlib import Path
 
-from opencommune.register import load_register
+from tractanda.register import load_register
 
 OUT = Path(__file__).resolve().parents[1] / "frontend" / "src" / "lib" / "ch-map.json"
 SOURCE = (

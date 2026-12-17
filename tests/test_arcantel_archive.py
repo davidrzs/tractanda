@@ -3,10 +3,10 @@ import json
 import httpx
 import pytest
 
-from opencommune.config import settings
-from opencommune.crawl import http
-from opencommune.crawl.linked_archive import LinkedSource, documents, within_source
-from opencommune.crawl.sites import arcantel as arc
+from tractanda.config import settings
+from tractanda.crawl import http
+from tractanda.crawl.linked_archive import LinkedSource, documents, within_source
+from tractanda.crawl.sites import arcantel as arc
 
 HOST = "https://municipality.test"
 PAGE = HOST + "/council/sessions/2025"

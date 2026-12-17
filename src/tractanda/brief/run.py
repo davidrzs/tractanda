@@ -1,4 +1,4 @@
-"""Concurrent runner for ``opencommune brief run`` using OpenAI-compatible Structured Outputs."""
+"""Concurrent runner for ``tractanda brief run`` using OpenAI-compatible Structured Outputs."""
 
 from __future__ import annotations
 

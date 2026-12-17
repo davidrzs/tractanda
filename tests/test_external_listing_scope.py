@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from opencommune.config import settings
-from opencommune.crawl import http, linked_archive
+from tractanda.config import settings
+from tractanda.crawl import http, linked_archive
 
 HOST = "https://commune.test"
 INDEX = "https://legislature.test/public/archive"

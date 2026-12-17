@@ -1,11 +1,11 @@
-"""The committed commune configuration passes `opencommune lint-communes`: registered adapters,
+"""The committed commune configuration passes `tractanda lint-communes`: registered adapters,
 absolute listing URLs, regexes that compile, selectors soupsieve parses, vocabularies and order. CI
 also runs the command itself, with the BFS snapshot."""
 
 import pathlib
 
-from opencommune.communes import load_communes
-from opencommune.lint import lint_communes
+from tractanda.communes import load_communes
+from tractanda.lint import lint_communes
 
 COMMUNES_FILE = pathlib.Path(__file__).parent.parent / "data" / "communes.yaml"
 

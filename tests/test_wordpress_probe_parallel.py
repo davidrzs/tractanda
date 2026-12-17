@@ -10,8 +10,8 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from opencommune.config import settings
-from opencommune.crawl import http
+from tractanda.config import settings
+from tractanda.crawl import http
 
 spec = importlib.util.spec_from_file_location(
     "wordpress_probe", Path(__file__).resolve().parents[1] / "scripts" / "probe_wordpress.py"

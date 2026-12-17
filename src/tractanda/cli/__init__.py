@@ -1,4 +1,4 @@
-"""The `opencommune` command. Each stage is idempotent and skips work whose output already exists.
+"""The `tractanda` command. Each stage is idempotent and skips work whose output already exists.
 
 One module per part: `crawl` (discovery and download), `configuration` (the commune list and the
 registers), `database` (the main and the serving database, the full-text index), `classify`,

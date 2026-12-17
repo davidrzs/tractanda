@@ -5,11 +5,11 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from opencommune import catalog
-from opencommune.config import settings
-from opencommune.db import _make_engine, init_db
-from opencommune.models import CatalogCommune, CatalogPDF, Commune
-from opencommune.schemas import RawSidecar
+from tractanda import catalog
+from tractanda.config import settings
+from tractanda.db import _make_engine, init_db
+from tractanda.models import CatalogCommune, CatalogPDF, Commune
+from tractanda.schemas import RawSidecar
 
 
 @pytest.fixture
@@ -199,7 +199,7 @@ def test_unsafe_urls_are_dropped():
 
 
 def test_machine_archive_commune_appears_without_manual_config(corpus, monkeypatch):
-    from opencommune import register
+    from tractanda import register
 
     session, _ = corpus
     entry = register.RegisterEntry(
@@ -219,7 +219,7 @@ def test_machine_archive_commune_appears_without_manual_config(corpus, monkeypat
 
 
 def test_wordpress_archive_requires_batch_configuration(corpus, monkeypatch):
-    from opencommune import register
+    from tractanda import register
 
     session, _ = corpus
     entry = register.RegisterEntry(

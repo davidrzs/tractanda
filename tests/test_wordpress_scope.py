@@ -5,9 +5,9 @@ import json
 import httpx
 import pytest
 
-from opencommune.config import settings
-from opencommune.crawl import http, wordpress
-from opencommune.register import RegisterEntry
+from tractanda.config import settings
+from tractanda.crawl import http, wordpress
+from tractanda.register import RegisterEntry
 
 SITE = "https://commune.test"
 API = SITE + "/wp-json/wp/v2/media"

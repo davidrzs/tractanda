@@ -1,7 +1,7 @@
 import pytest
 
-from opencommune import build, scope
 from tests.scope_data import CLEAN_LAYERS, GARBLED_LAYERS, A, D, serving_db, text_db
+from tractanda import build, scope
 
 
 @pytest.mark.parametrize(

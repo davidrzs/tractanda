@@ -6,7 +6,7 @@ import tempfile
 
 # Tests never touch the real data directory or the real database: each run gets its own
 # directory, set before the settings are first read.
-_TMP = pathlib.Path(tempfile.mkdtemp(prefix="opencommune-tests-"))
+_TMP = pathlib.Path(tempfile.mkdtemp(prefix="tractanda-tests-"))
 atexit.register(shutil.rmtree, _TMP, ignore_errors=True)
 os.environ["DATA_DIR"] = str(_TMP / "data")
 os.environ["DATABASE_URL"] = f"sqlite:///{_TMP}/test.db"
@@ -15,7 +15,7 @@ os.environ["RAW_MIN_FREE_BYTES"] = str(1024**3)
 
 # A host .env may keep configuration apart from state (CONFIG_DIR), raw files (RAW_DATA_DIR) and
 # rendered requests (SCRATCH_DIR) elsewhere; tests keep all of them in DATA_DIR.
-from opencommune.config import settings  # noqa: E402
+from tractanda.config import settings  # noqa: E402
 
 settings.config_dir = None
 settings.raw_data_dir = None

@@ -1,6 +1,6 @@
 """The privacy check of page text with gheim: which pages (`choose`) and one worker.
 
-`choose` takes the pages in scope (opencommune.scope) with usable text, and the text exactly as the
+`choose` takes the pages in scope (tractanda.scope) with usable text, and the text exactly as the
 index reads it, so the offsets found here fit it. Given privacy.db, it leaves out the pages already
 checked with the same text, so a new queue holds only new or changed text.
 

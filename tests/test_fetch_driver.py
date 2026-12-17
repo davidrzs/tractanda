@@ -12,10 +12,10 @@ from urllib.parse import parse_qsl, urljoin
 import httpx
 import pytest
 
-from opencommune.config import settings
-from opencommune.crawl import fetch, http, runlog, store
-from opencommune.crawl.adapters import Link
-from opencommune.schemas import AdapterConfig, AdapterStep, CommuneConfig, FormSubmit, SourceConfig
+from tractanda.config import settings
+from tractanda.crawl import fetch, http, runlog, store
+from tractanda.crawl.adapters import Link
+from tractanda.schemas import AdapterConfig, AdapterStep, CommuneConfig, FormSubmit, SourceConfig
 
 HOST = "https://commune.test"
 PDF = b"%PDF-1.4\n1 0 obj\n<< /Type /Catalog >>\nendobj\n%%EOF\n"
@@ -506,7 +506,7 @@ def test_robots_busy_disallows_the_host_for_the_run_and_is_logged_once(
 ):
     site.add(ROBOTS, status, b"", headers)
     site.add(f"{HOST}/protokolle", 200, listing("2026-03-01"))
-    with caplog.at_level(logging.WARNING, logger="opencommune.crawl.http"):
+    with caplog.at_level(logging.WARNING, logger="tractanda.crawl.http"):
         results = fetch.run(
             [commune(), commune(bfs_id=2, name="Nebenwil")],
             transport=httpx.MockTransport(site.handler),

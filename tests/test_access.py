@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from opencommune.crawl import access, http
+from tractanda.crawl import access, http
 
 
 @pytest.fixture

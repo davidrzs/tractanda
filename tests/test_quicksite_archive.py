@@ -2,7 +2,7 @@
 
 from urllib.parse import parse_qs, urlsplit
 
-from opencommune.crawl.sites.quicksite import (
+from tractanda.crawl.sites.quicksite import (
     document_urls,
     legacy_document_urls,
     legacy_page_urls,
@@ -235,8 +235,8 @@ def test_older_quicksite_ajax_page_is_bound_to_observed_node():
 
 
 def test_archive_folder_cards_remain_scoped_navigation():
-    from opencommune.crawl.discovery import page_links
-    from opencommune.crawl.linked_archive import LinkedSource
+    from tractanda.crawl.discovery import page_links
+    from tractanda.crawl.linked_archive import LinkedSource
 
     listing = "https://www.example.ch/coreapi/elasticsearch/projects/example/cards/search?elasticsearchNode=10"
     html = """

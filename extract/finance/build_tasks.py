@@ -5,7 +5,7 @@ Usage:
         <set name> <core|deep> [--split-above=30] [--max-years=8] [--span=5] [--overlap=1] \\
         [--canton=LU,AG] [--workers=6] [--skip-existing] [--out=DIR] [--suffix=STR] [<bfs id>...]
 
-Reads paths from `opencommune.config` (with optional `SERVING_DB`, `RAW_DATA_DIR`, `TEXT_DB` overrides).
+Reads paths from `tractanda.config` (with optional `SERVING_DB`, `RAW_DATA_DIR`, `TEXT_DB` overrides).
 For each task, pre-renders every page of each PDF into `/workspace/text/<id>.txt`
 (upright column-preserving layout for text pages, formatted OCR text from `text.db` when
 available for scanned/garbled pages, embedded PDF bookmarks at top, zero truncation,
@@ -105,8 +105,8 @@ services:
 
 
 def resolve_paths() -> tuple[Path, Path, Path | None]:
-    """Resolve (serving_db, raw_dir, text_db) from env overrides or opencommune.config."""
-    from opencommune.config import settings
+    """Resolve (serving_db, raw_dir, text_db) from env overrides or tractanda.config."""
+    from tractanda.config import settings
 
     serving_env = os.environ.get("SERVING_DB")
     raw_env = os.environ.get("RAW_DATA_DIR")
@@ -206,7 +206,7 @@ def load_ocr_pages(
 
 
 def page_status(page: pymupdf.Page) -> str:
-    from opencommune.scope import garbled
+    from tractanda.scope import garbled
 
     raw = page.get_text()
     text = "".join(raw.split())
@@ -562,7 +562,7 @@ def main() -> None:
     keys_text = (HERE / f"keys-{variant}.md").read_text()
     # The prompt version names what the agent was given and checked against: the instruction, the
     # keys and the checker. The import keys every figure by it, as classification keys answers.
-    from opencommune.release import code_commit
+    from tractanda.release import code_commit
 
     checker = (HERE / "image/check_rows.py").read_bytes()
     digest = hashlib.sha256(instruction.encode() + keys_text.encode() + checker).hexdigest()

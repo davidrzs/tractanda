@@ -2,10 +2,10 @@
 
 import json
 
-from opencommune.crawl.discovery import page_links
-from opencommune.crawl.html_parse import parse_html
-from opencommune.crawl.linked_archive import LinkedSource, documents
-from opencommune.crawl.sites.nextjs import link_tags
+from tractanda.crawl.discovery import page_links
+from tractanda.crawl.html_parse import parse_html
+from tractanda.crawl.linked_archive import LinkedSource, documents
+from tractanda.crawl.sites.nextjs import link_tags
 
 HOST = "https://municipality.example"
 
@@ -72,7 +72,7 @@ def test_malformed_and_non_data_scripts_are_ignored():
 
 
 def test_truncation_caps_log_warnings(monkeypatch, caplog):
-    from opencommune.crawl.sites import nextjs
+    from tractanda.crawl.sites import nextjs
 
     monkeypatch.setattr(nextjs, "MAX_LINKS", 2)
     row = "1:" + json.dumps([{"href": f"/doc-{i}.pdf"} for i in range(5)]) + "\n"

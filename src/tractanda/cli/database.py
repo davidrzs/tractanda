@@ -46,7 +46,7 @@ def build_fulltext() -> None:
         (settings.privacy_db, "privacy import"),
     ):
         if not path.exists():
-            raise typer.BadParameter(f"no {path.name}; run `opencommune {made_by}` first")
+            raise typer.BadParameter(f"no {path.name}; run `tractanda {made_by}` first")
     counts = fulltext.run(
         settings.fulltext_db, settings.serving_db, settings.text_db, settings.privacy_db
     )

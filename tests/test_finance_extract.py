@@ -641,8 +641,8 @@ def test_different_values_need_versions(tmp_path, monkeypatch):
 
 
 def test_check_rows_judges_text_layers_like_the_text_stage():
-    from opencommune import scope
     from tests.scope_data import CLEAN_LAYERS, GARBLED_LAYERS
+    from tractanda import scope
 
     cr = load_check_rows()
     assert cr._CIPHER == scope._CIPHER and cr._VOWELS == scope._VOWELS

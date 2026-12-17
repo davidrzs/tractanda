@@ -4,7 +4,7 @@
 
 ## Layout
 
-1. `src/opencommune/`: the Python package. `crawl/` discovers and downloads documents; the
+1. `src/tractanda/`: the Python package. `crawl/` discovers and downloads documents; the
    top-level modules hold the configuration, the register and the database tables the server reads
    (`catalog`, `build`). `classify/` classifies documents with a language model. `text/` reads the
    text layer of each page and runs OCR on the pages without one. `cli/` holds the commands, one
@@ -48,7 +48,7 @@
 ## Versions of the data
 
 1. A version is a serving database and the full-text index built from it, released together with
-   `opencommune release` and deployed together. Data reaches the site only as a version.
+   `tractanda release` and deployed together. Data reaches the site only as a version.
 2. `data/releases.csv` is the ledger: one row per version, written by `release`, committed with the
    deploy. Rows are only added; none is edited or removed.
 3. A copy of the data published elsewhere (Hugging Face, Zenodo) is made from a released version and
@@ -62,5 +62,5 @@
 3. Every change keeps `make test` and `make lint` green, and `cargo test`, `cargo clippy` and
    `npm run check` for the server and the front end. Behaviour changes get a test.
 4. Tests never touch the network: a guard fails any non-loopback connection.
-5. Commands go through the `opencommune` CLI, which configures logging; modules have no
+5. Commands go through the `tractanda` CLI, which configures logging; modules have no
    `__main__` of their own. `scripts/` holds tools that are run by hand.

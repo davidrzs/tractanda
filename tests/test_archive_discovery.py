@@ -7,9 +7,9 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from opencommune.config import settings
-from opencommune.crawl import discovery, http
-from opencommune.crawl import linked_archive as archive
+from tractanda.config import settings
+from tractanda.crawl import discovery, http
+from tractanda.crawl import linked_archive as archive
 
 HOST = "https://example.test"
 

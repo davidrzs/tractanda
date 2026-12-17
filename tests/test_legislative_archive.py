@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from opencommune.crawl.sites import legislative as archive
+from tractanda.crawl.sites import legislative as archive
 
 ORIGIN = "https://legislativo.example.test"
 SEED = ORIGIN + "/api/public/legislations"

@@ -8,9 +8,9 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from opencommune.config import settings
-from opencommune.crawl import http, linked_archive, store
-from opencommune.schemas import DocumentLink
+from tractanda.config import settings
+from tractanda.crawl import http, linked_archive, store
+from tractanda.schemas import DocumentLink
 
 
 @pytest.mark.parametrize("same_url", [True, False])

@@ -1,4 +1,4 @@
-"""`opencommune classify`: document classification with a language model."""
+"""`tractanda classify`: document classification with a language model."""
 
 from __future__ import annotations
 

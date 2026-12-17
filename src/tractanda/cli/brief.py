@@ -1,4 +1,4 @@
-"""``opencommune brief``: generate and inspect commune overview cards and questions."""
+"""``tractanda brief``: generate and inspect commune overview cards and questions."""
 
 from __future__ import annotations
 

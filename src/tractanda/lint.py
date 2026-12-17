@@ -1,4 +1,4 @@
-"""Checks on the commune configuration beyond what the loader validates: `opencommune lint-communes`.
+"""Checks on the commune configuration beyond what the loader validates: `tractanda lint-communes`.
 
 The loader rejects unknown keys and wrong types. This module adds what the crawler would only find
 out on the first run: regexes and CSS selectors that do not compile, a `date_regex` without the three

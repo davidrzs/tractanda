@@ -3,8 +3,8 @@
 import datetime as dt
 import json
 
-from opencommune.crawl.adapters.wp_media import WpMediaAdapter
-from opencommune.schemas import AdapterConfig, AdapterStep, SourceConfig
+from tractanda.crawl.adapters.wp_media import WpMediaAdapter
+from tractanda.schemas import AdapterConfig, AdapterStep, SourceConfig
 
 ADAPTER = WpMediaAdapter()
 STEP = AdapterStep(selector="media")

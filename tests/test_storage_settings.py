@@ -1,6 +1,6 @@
 import pytest
 
-from opencommune.config import Settings
+from tractanda.config import Settings
 
 
 def test_raw_override_leaves_database_and_processed_data_unchanged(tmp_path):

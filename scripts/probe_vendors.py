@@ -19,10 +19,10 @@ from urllib.parse import urljoin, urlsplit
 import httpx
 from bs4 import BeautifulSoup
 
-from opencommune.config import settings
-from opencommune.crawl.adapters.html_links import HtmlLinksAdapter
-from opencommune.crawl.http import Politeness
-from opencommune.schemas import AdapterStep
+from tractanda.config import settings
+from tractanda.crawl.adapters.html_links import HtmlLinksAdapter
+from tractanda.crawl.http import Politeness
+from tractanda.schemas import AdapterStep
 
 VENDOR_MARKERS = [
     ("i-web", re.compile(r"icms-|/_rte/|/_rtr/|i-web\.ch|icmsTable", re.IGNORECASE)),
@@ -311,7 +311,7 @@ def _splash_target(html: str, home_url: str) -> str | None:
 
 def probe_wp_media(base: str, canton: str) -> dict | None:
     """One query per search term against the WordPress media endpoint; a hit lists dated PDFs."""
-    from opencommune.crawl.adapters.html_links import parse_date_with_url
+    from tractanda.crawl.adapters.html_links import parse_date_with_url
 
     langs = [CANTON_LANG.get(canton, "de")]
     if canton in ("FR", "VS", "BE", "GR"):

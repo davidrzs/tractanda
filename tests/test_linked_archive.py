@@ -7,14 +7,14 @@ import httpx
 import pytest
 from sqlalchemy.orm import Session
 
-from opencommune import catalog, register
-from opencommune.config import settings
-from opencommune.crawl import http, store
-from opencommune.crawl import linked_archive as archive
-from opencommune.crawl.sites.finsta import FinstaExports, ReportChoice
-from opencommune.db import _make_engine, init_db
-from opencommune.models import CatalogPDF
-from opencommune.register import RegisterEntry
+from tractanda import catalog, register
+from tractanda.config import settings
+from tractanda.crawl import http, store
+from tractanda.crawl import linked_archive as archive
+from tractanda.crawl.sites.finsta import FinstaExports, ReportChoice
+from tractanda.db import _make_engine, init_db
+from tractanda.models import CatalogPDF
+from tractanda.register import RegisterEntry
 
 HOST = "https://commune.test"
 SHARED = "https://shared.test"

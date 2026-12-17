@@ -2,7 +2,7 @@
 
 import json
 
-from opencommune.crawl.sites.hoststar import extract_pdf_urls
+from tractanda.crawl.sites.hoststar import extract_pdf_urls
 
 
 def page(components):

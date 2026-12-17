@@ -6,13 +6,13 @@ import re
 
 import pytest
 
-from opencommune.crawl.adapters.html_links import (
+from tractanda.crawl.adapters.html_links import (
     HtmlLinksAdapter,
     parse_date,
     parse_date_with_url,
     unwrap_viewer,
 )
-from opencommune.schemas import AdapterStep
+from tractanda.schemas import AdapterStep
 
 FIX = pathlib.Path(__file__).parent / "fixtures" / "html_links"
 
@@ -98,7 +98,7 @@ def test_month_names_do_not_match_inside_words():
 
 def test_url_date_ignores_content_addressed_file_names():
     """A 64-hex digest on a CDN can spell a date (here 20520204); it must not become one."""
-    from opencommune.crawl.adapters.html_links import parse_date_with_url
+    from tractanda.crawl.adapters.html_links import parse_date_with_url
 
     url = "https://cdn.example/public/media/ba0d66c91727465f0130d8adbe37fbe86504feb52dc3678a04f3c15c6bb66fe5-261283.pdf"
     assert parse_date_with_url("Comptes 2024", url, None, "dmy") is None

@@ -1,6 +1,6 @@
 """Answer, for each URL, what the production crawler would do with it under robots.txt.
 
-Uses fetch.Politeness, the code `opencommune fetch` runs, so a probe can never be stricter or looser
+Uses fetch.Politeness, the code `tractanda fetch` runs, so a probe can never be stricter or looser
 than the crawler: a robots.txt answered with 401, 403 or any other 4xx means no rules (allowed), a 429
 or 5xx disallows the host for the run (RFC 9309, section 2.3.1). One robots.txt request per host, with
 the usual pacing; the observation is recorded like any fetch.
@@ -13,8 +13,8 @@ from __future__ import annotations
 import argparse
 import json
 
-from opencommune.config import settings
-from opencommune.crawl import http
+from tractanda.config import settings
+from tractanda.crawl import http
 
 MEANING = {
     "ok": "robots.txt read (or 404/410: no rules)",

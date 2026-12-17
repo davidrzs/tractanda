@@ -10,11 +10,11 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
-from opencommune.cli import app
-from opencommune.config import settings
-from opencommune.privacy import detect, redact
-from opencommune.text.queue import MAX_TRIES, Queue
 from tests.scope_data import A, D, serving_db, text_db
+from tractanda.cli import app
+from tractanda.config import settings
+from tractanda.privacy import detect, redact
+from tractanda.text.queue import MAX_TRIES, Queue
 
 Span = namedtuple("Span", "label start end score")
 

@@ -2,16 +2,16 @@
 
 setup:
 	uv sync
-	uv run opencommune init-db
+	uv run tractanda init-db
 
 fetch:
-	uv run opencommune fetch
+	uv run tractanda fetch
 
 catalog:
-	uv run opencommune catalog
+	uv run tractanda catalog
 
 build:
-	uv run opencommune build
+	uv run tractanda build
 
 test:
 	uv run pytest -q

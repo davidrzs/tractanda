@@ -4,8 +4,8 @@ import inspect
 
 import httpx
 
-from opencommune.crawl.adapters import _REGISTRY, ListingAdapter, get_adapter
-from opencommune.schemas import AdapterConfig, AdapterStep, SourceConfig
+from tractanda.crawl.adapters import _REGISTRY, ListingAdapter, get_adapter
+from tractanda.schemas import AdapterConfig, AdapterStep, SourceConfig
 
 
 def _source(**kw) -> SourceConfig:

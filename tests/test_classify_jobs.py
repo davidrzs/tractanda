@@ -3,10 +3,10 @@ import json
 import httpx
 import pytest
 
-from opencommune.classify import jobs, record
-from opencommune.classify.batch_api import BatchAPI, parse_line
-from opencommune.classify.render import Rendered
-from opencommune.classify.store import Store
+from tractanda.classify import jobs, record
+from tractanda.classify.batch_api import BatchAPI, parse_line
+from tractanda.classify.render import Rendered
+from tractanda.classify.store import Store
 
 VERSION = record.DEFAULT_VERSION
 SHAS = [f"{n:02x}" * 32 for n in range(1, 31)]
@@ -412,7 +412,7 @@ def test_direct_stops_at_the_limit_and_keeps_what_came(store, paths, tmp_path, m
 
 
 def test_a_direct_request_waits_while_openai_is_busy_and_reads_like_a_batch_line(monkeypatch):
-    monkeypatch.setattr("opencommune.classify.batch_api.RETRY_SECONDS", 0)
+    monkeypatch.setattr("tractanda.classify.batch_api.RETRY_SECONDS", 0)
     replies = iter(
         [
             httpx.Response(429, json={"error": {"code": "rate_limit_exceeded"}}),

@@ -3,13 +3,13 @@ use std::net::SocketAddr;
 use std::path::Path;
 use std::process::ExitCode;
 
-use opencommune_server::ask::Ask;
-use opencommune_server::config::Config;
-use opencommune_server::site::Site;
-use opencommune_server::usage::Usage;
-use opencommune_server::{AppState, app, db};
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
+use tractanda_server::ask::Ask;
+use tractanda_server::config::Config;
+use tractanda_server::site::Site;
+use tractanda_server::usage::Usage;
+use tractanda_server::{AppState, app, db};
 
 #[tokio::main]
 async fn main() -> ExitCode {

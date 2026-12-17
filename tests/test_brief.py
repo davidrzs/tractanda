@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from opencommune import fulltext
-from opencommune.brief import build as brief_build
-from opencommune.brief import context, record, store
+from tractanda import fulltext
+from tractanda.brief import build as brief_build
+from tractanda.brief import context, record, store
 
 
 def _make_dbs(tmp_path: Path) -> tuple[Path, Path, Path]:
@@ -20,7 +20,7 @@ def _make_dbs(tmp_path: Path) -> tuple[Path, Path, Path]:
     proc = tmp_path / "process.db"
 
     with sqlite3.connect(serving) as db:
-        db.executescript(files("opencommune").joinpath("serving.sql").read_text())
+        db.executescript(files("tractanda").joinpath("serving.sql").read_text())
         db.execute(
             "INSERT INTO communes VALUES (2472, 'Büren', 'SO', 'de', 'https://bueren.ch', NULL, NULL, 47.45, 7.67)"
         )

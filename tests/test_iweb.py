@@ -6,10 +6,10 @@ from pathlib import Path
 import httpx
 import pytest
 
-from opencommune.config import settings
-from opencommune.crawl import http, iweb, store
-from opencommune.register import RegisterEntry
-from opencommune.schemas import AdapterConfig, AdapterStep, CommuneConfig, DocumentLink
+from tractanda.config import settings
+from tractanda.crawl import http, iweb, store
+from tractanda.register import RegisterEntry
+from tractanda.schemas import AdapterConfig, AdapterStep, CommuneConfig, DocumentLink
 
 HOST = "https://example.test"
 PDF = b"%PDF-1.4\narchive test\n%%EOF"
@@ -246,8 +246,8 @@ def test_refresh_keeps_an_unfinished_queue_and_reads_its_listings_first(site):
 def test_a_commune_with_a_parliament_reads_more_pages_and_comes_up_sooner(site, monkeypatch):
     from contextlib import nullcontext
 
-    from opencommune import communes
-    from opencommune.register import Publication
+    from tractanda import communes
+    from tractanda.register import Publication
 
     routes, calls, client, _polite = site
     monkeypatch.setattr(communes, "bfs_register", lambda: {})
@@ -457,7 +457,7 @@ def test_a_page_that_serves_a_file_itself_keeps_its_url_and_other_files_are_excl
 
 
 def test_pages_saved_as_failed_files_are_queued_again_first_and_recovered(site):
-    from opencommune.crawl import coverage_report
+    from tractanda.crawl import coverage_report
 
     routes, calls, client, polite = site
     reads = []
@@ -491,7 +491,7 @@ def test_pages_saved_as_failed_files_are_queued_again_first_and_recovered(site):
 
 
 def test_automatic_archive_identity_and_review_queue(site, monkeypatch):
-    from opencommune import communes
+    from tractanda import communes
 
     monkeypatch.setattr(communes, "bfs_register", lambda: {1: ("Example (ZH)", "ZH")})
     state = iweb.initial(entry())
@@ -507,8 +507,8 @@ def test_automatic_archive_identity_and_review_queue(site, monkeypatch):
 def test_unconfigured_commune_sync_downloads_and_resumes(site, monkeypatch):
     from contextlib import nullcontext
 
-    from opencommune import communes
-    from opencommune.schemas import RawSidecar
+    from tractanda import communes
+    from tractanda.schemas import RawSidecar
 
     routes, calls, client, _polite = site
     routes["/"] = (

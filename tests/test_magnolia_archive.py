@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from opencommune.crawl.sites import magnolia as archive
+from tractanda.crawl.sites import magnolia as archive
 
 URL = "https://commune.test/municipality-ajax/bulletins?startIndex=0&maxResults=10"
 

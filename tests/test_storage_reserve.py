@@ -3,9 +3,9 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from opencommune.config import settings
-from opencommune.crawl import storage, store
-from opencommune.schemas import DocumentLink
+from tractanda.config import settings
+from tractanda.crawl import storage, store
+from tractanda.schemas import DocumentLink
 
 
 def capacity(monkeypatch, tmp_path, free):

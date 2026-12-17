@@ -1,8 +1,8 @@
 import json
 
-from opencommune.crawl.html_parse import parse_html
-from opencommune.crawl.linked_archive import LinkedSource, documents
-from opencommune.crawl.sites.wix import document_urls
+from tractanda.crawl.html_parse import parse_html
+from tractanda.crawl.linked_archive import LinkedSource, documents
+from tractanda.crawl.sites.wix import document_urls
 
 
 def page(nodes):

@@ -2,8 +2,8 @@
 
 import pytest
 
-from opencommune.crawl.linked_archive import LinkedSource
-from opencommune.crawl.sitemaps import sitemap_links
+from tractanda.crawl.linked_archive import LinkedSource
+from tractanda.crawl.sitemaps import sitemap_links
 
 ROOT = "https://www.renens.ch/sitemap.xml"
 CHILD = "https://www.renens.ch/sitemap/fr_1.xml"

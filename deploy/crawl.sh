@@ -9,8 +9,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 py=.venv/bin/python
-oc=.venv/bin/opencommune
-data_dir=$($py -c 'from opencommune.config import settings; print(settings.data_dir.resolve())')
+cli=.venv/bin/tractanda
+data_dir=$($py -c 'from tractanda.config import settings; print(settings.data_dir.resolve())')
 mkdir -p "$data_dir/logs"
 mode=${1:-backlog}
 case "$mode" in
@@ -33,11 +33,11 @@ if download_ca=$($py scripts/build_download_ca_bundle.py); then
 else
   echo "Issuer bundle unavailable; using the normal TLS roots" >&2
 fi
-workers=${OPENCOMMUNE_DOWNLOAD_WORKERS:-5}
+workers=${TRACTANDA_DOWNLOAD_WORKERS:-5}
 run_stage() {
   # Do not spend requests when the raw directory is below its configured reserve.
   # The shared download function also checks each PDF and ongoing streams.
-  if ! $oc storage-check; then
+  if ! $cli storage-check; then
     echo "Download pass paused for raw archive storage; checkpoints retained" >&2
     exit 0
   fi
@@ -50,27 +50,27 @@ case "$mode" in
     # request at a time on its hosting network, and the linked archives, on sites of their own,
     # run side by side; the limits per host and per network hold across the two processes. A
     # linked archive's turn may last the whole stage: the large ones left ask for a Crawl-delay.
-    run_stage $oc iweb sync --page-budget 12 --limit 50 --max-minutes 45 &
-    run_stage $oc linked-archive fetch --workers "$workers" --limit 100 --max-minutes 45 &
+    run_stage $cli iweb sync --page-budget 12 --limit 50 --max-minutes 45 &
+    run_stage $cli linked-archive fetch --workers "$workers" --limit 100 --max-minutes 45 &
     wait
-    run_stage $oc wordpress fetch --workers "$workers" --limit 100 --max-minutes 45 --commune-max-minutes 2
+    run_stage $cli wordpress fetch --workers "$workers" --limit 100 --max-minutes 45 --commune-max-minutes 2
     ;;
   refresh)
-    run_stage $oc access-recheck
+    run_stage $cli access-recheck
     # Oldest refresh first; each run advances across the whole configured archive.
-    run_stage $oc linked-archive fetch --workers "$workers" --refresh --limit 25 --max-minutes 30 --commune-max-minutes 2
-    run_stage $oc wordpress fetch --workers "$workers" --refresh --limit 25 --max-minutes 30 --commune-max-minutes 2
-    run_stage $oc iweb sync --refresh --page-budget 12 --limit 25 --max-minutes 30
+    run_stage $cli linked-archive fetch --workers "$workers" --refresh --limit 25 --max-minutes 30 --commune-max-minutes 2
+    run_stage $cli wordpress fetch --workers "$workers" --refresh --limit 25 --max-minutes 30 --commune-max-minutes 2
+    run_stage $cli iweb sync --refresh --page-budget 12 --limit 25 --max-minutes 30
     ;;
   fetch)
     # The curated sources in data/communes.yaml; known URLs are conditional requests.
-    run_stage $oc fetch
-    run_stage $oc catalog
+    run_stage $cli fetch
+    run_stage $cli catalog
     ;;
   backfill)
     # The curated sources once without the weekly max_follow, for their older documents.
-    run_stage $oc fetch --backfill
-    run_stage $oc catalog
+    run_stage $cli fetch --backfill
+    run_stage $cli catalog
     ;;
   *) echo "Expected backlog, refresh, fetch or backfill" >&2; exit 2 ;;
 esac

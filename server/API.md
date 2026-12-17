@@ -1,8 +1,8 @@
 # API
 
 The JSON API, MCP and the static front end, served from the serving database the Python build
-writes (`src/opencommune/serving.sql`). Full-text search reads a second file, the index of page
-text (`src/opencommune/fulltext.py`), when there is one. No key; every response carries
+writes (`src/tractanda/serving.sql`). Full-text search reads a second file, the index of page
+text (`src/tractanda/fulltext.py`), when there is one. No key; every response carries
 `X-Robots-Tag: noindex, nofollow` until `SEARCH_INDEXING` is on.
 
 ## Running
@@ -10,12 +10,12 @@ text (`src/opencommune/fulltext.py`), when there is one. No key; every response 
 ```sh
 cd frontend && npm ci && npm run build          # Node is needed only to build
 cd server && cargo build --release
-DATABASE_PATH=data/opencommune.db STATIC_DIR=frontend/build server/target/release/opencommune-server
+DATABASE_PATH=data/tractanda.db STATIC_DIR=frontend/build server/target/release/tractanda-server
 ```
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `DATABASE_PATH` | `data/opencommune.db` | serving database, opened read-only; the server does not start without its tables |
+| `DATABASE_PATH` | `data/tractanda.db` | serving database, opened read-only; the server does not start without its tables |
 | `FULLTEXT_PATH` | `fulltext.db` next to `DATABASE_PATH` | full-text index, attached read-only when the file exists and holds the index's tables; without it the full-text endpoints and tools answer that they are not available |
 | `STATIC_DIR` | `frontend/build` | built front end; `index.html` answers every other path |
 | `BIND` | `127.0.0.1:8000` | listen address |
@@ -484,7 +484,7 @@ visitor receives the same HTML.
 ### `GET /api/communes/{bfs_id}/finances`
 
 The financial figures of the commune's budgets and accounts, as the finance extraction read them
-(`extract/finance`, chosen by `opencommune build`, `src/opencommune/finance/build.py`): `bfs_id,
+(`extract/finance`, chosen by `tractanda build`, `src/tractanda/finance/build.py`): `bfs_id,
 years, values`. `years` is `[{year, kind, status, std}]`, each year and kind (`budget`,
 `accounts`) the extraction covered, oldest first: `status` is `figures` or the reason it found
 none (`no_summary`, `unreadable`, `other_entity`, `not_financial`), `std` the chart of accounts
@@ -498,18 +498,18 @@ not in the `communes` table.
 
 ## Tables and indexes
 
-The server reads the tables of `src/opencommune/serving.sql`: `communes`, `runs`, `documents`,
+The server reads the tables of `src/tractanda/serving.sql`: `communes`, `runs`, `documents`,
 `documents_fts`, `document_communes`, `sections`, `register`, `register_publications`,
 `access_observations`, `releases`, `downloads`, `finance_values` and `finance_years` (and `build`,
 which it does not read).
-`opencommune build` writes them from scratch; the integration tests create
+`tractanda build` writes them from scratch; the integration tests create
 their database from the same file. The build leaves the database out of WAL mode, so the read-only
 server needs no `-shm` file. The server does not start without these tables.
 
-The full-text index is a second file, `fulltext.db`, which `opencommune build-fulltext` writes
-(`src/opencommune/fulltext.py`): `pages (id, sha256, page, source, run)`, `page_fts` (FTS5,
+The full-text index is a second file, `fulltext.db`, which `tractanda build-fulltext` writes
+(`src/tractanda/fulltext.py`): `pages (id, sha256, page, source, run)`, `page_fts` (FTS5,
 `unicode61 remove_diacritics 2`, the text stored redacted, rowid = `pages.id`) and `build`, whose
-`release` row, once `opencommune release` has run, is the version's row of the ledger (JSON). The
+`release` row, once `tractanda release` has run, is the version's row of the ledger (JSON). The
 redaction marks, such as `［name］`, are written in full-width brackets, which the tokenizer keeps
 inside a word, so a search for "Name" does not find them. Every
 connection attaches it as the schema `fulltext`. The serving database is opened read-only, and an

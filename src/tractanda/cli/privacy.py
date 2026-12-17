@@ -1,4 +1,4 @@
-"""`opencommune privacy`: the privacy check of page text with gheim.
+"""`tractanda privacy`: the privacy check of page text with gheim.
 
 Queues are named and live in DATA_DIR/privacy/queues/<name>; `import` copies one into
 privacy.db.
@@ -37,7 +37,7 @@ def queue(
 ) -> None:
     """Write the pages to check, with their text, as a queue of chunks for `privacy detect`.
 
-    The pages are those in scope (opencommune.scope) with usable text in text.db, less
+    The pages are those in scope (tractanda.scope) with usable text in text.db, less
     those privacy.db already has a finding for with the same text (unless --all)."""
     from ..privacy import detect
     from ..text.queue import Queue

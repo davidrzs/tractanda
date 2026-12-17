@@ -6,9 +6,9 @@ import time
 import httpx
 import pytest
 
-from opencommune.config import settings
-from opencommune.crawl import http
-from opencommune.crawl.http import Politeness, RobotsRules
+from tractanda.config import settings
+from tractanda.crawl import http
+from tractanda.crawl.http import Politeness, RobotsRules
 
 
 @pytest.fixture(autouse=True)
@@ -89,7 +89,7 @@ def test_politeness_holds_across_crawl_processes(monkeypatch, tmp_path):
     """Crawl processes running side by side keep one cadence per network: a request another
     process sent counts as if this one had sent it."""
     other = (
-        "from opencommune.crawl.http import Politeness\n"
+        "from tractanda.crawl.http import Politeness\n"
         "p = Politeness(None, delay=30, user_agent='test')\n"
         "p._network = lambda host: '10.0.0'\n"
         "p.wait('https://a.example.ch/x')\n"
@@ -176,9 +176,9 @@ def test_driver_passes_response_headers_and_parent_to_the_adapter(monkeypatch):
     import datetime as dt
     from typing import ClassVar
 
-    from opencommune.crawl.adapters.base import Link, ListingAdapter
-    from opencommune.crawl.fetch import _links_for_hop
-    from opencommune.schemas import AdapterConfig, AdapterStep
+    from tractanda.crawl.adapters.base import Link, ListingAdapter
+    from tractanda.crawl.fetch import _links_for_hop
+    from tractanda.schemas import AdapterConfig, AdapterStep
 
     class Fake(ListingAdapter):
         name = "fake"
@@ -214,8 +214,8 @@ def test_driver_passes_response_headers_and_parent_to_the_adapter(monkeypatch):
 
 
 def test_also_documents_takes_documents_from_the_listing_page(monkeypatch):
-    from opencommune.crawl.fetch import discover
-    from opencommune.schemas import AdapterConfig, AdapterStep, CommuneConfig
+    from tractanda.crawl.fetch import discover
+    from tractanda.schemas import AdapterConfig, AdapterStep, CommuneConfig
 
     pages = {
         "https://x.ch/gv": '<a href="/files/Protokoll GV 02.07.2026.pdf">Protokoll GV 02.07.2026</a> <a href="/node/1">Protokoll GV 22.04.2026</a>',

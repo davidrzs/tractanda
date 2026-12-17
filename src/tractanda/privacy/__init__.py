@@ -1,6 +1,6 @@
 """The privacy check: personal data in the text of the pages the search covers.
 
-1. `detect`: the pages to check (those in scope with usable text, opencommune.scope), and one
+1. `detect`: the pages to check (those in scope with usable text, tractanda.scope), and one
    worker that runs gheim on the pages of the chunks it claims and records what it finds. The
    chunks of a privacy queue (`text.queue`) carry the text, so a worker needs nothing else.
 2. `store`: privacy.db, what was found on each page.

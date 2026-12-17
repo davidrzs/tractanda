@@ -2,8 +2,8 @@
 
 import pytest
 
-from opencommune.crawl.adapters.html_links import HtmlLinksAdapter, clean_text
-from opencommune.schemas import AdapterStep
+from tractanda.crawl.adapters.html_links import HtmlLinksAdapter, clean_text
+from tractanda.schemas import AdapterStep
 
 BASE = "https://www.example.ch/politik/protokolle"
 
@@ -71,7 +71,7 @@ def test_anchor_text_is_nfc_normalised_and_freed_of_soft_hyphens_before_matching
 def test_undated_document_inherits_the_date_of_the_link_that_led_to_its_page():
     import datetime as dt
 
-    from opencommune.crawl.adapters import Link
+    from tractanda.crawl.adapters import Link
 
     parent = Link(
         url="https://www.example.ch/sitzungen/1051",
@@ -129,7 +129,7 @@ def test_row_date_after_vom_wins_over_the_publication_date_before_it():
 
 
 def test_also_documents_reads_the_last_step_on_the_listing_page_too():
-    from opencommune.schemas import AdapterConfig
+    from tractanda.schemas import AdapterConfig
 
     html = """<p><a href="/system/files/download/2026%2007%2002%20Protokoll.pdf">- Protokoll GV 02.07.2026</a><br>
     <a href="/node/5255">- Protokoll GV 22.04.2026</a> <a href="/node/5232">- Botschaft GV 22.04.2026</a></p>"""
@@ -222,7 +222,7 @@ def test_onclick_rows_and_window_open_anchors_are_links():
     ],
 )
 def test_more_date_shapes(text, expected):
-    from opencommune.crawl.adapters.html_links import parse_date
+    from tractanda.crawl.adapters.html_links import parse_date
 
     got = parse_date(text)
     assert (got.isoformat() if got else None) == expected
@@ -231,8 +231,8 @@ def test_more_date_shapes(text, expected):
 def test_month_and_year_only_give_an_approximate_date_flagged_on_the_link():
     import datetime as dt
 
-    from opencommune.crawl.adapters import Link
-    from opencommune.crawl.adapters.html_links import parse_month_year
+    from tractanda.crawl.adapters import Link
+    from tractanda.crawl.adapters.html_links import parse_month_year
 
     assert parse_month_year("GV-Protokoll-Juni-2026.pdf") == dt.date(2026, 6, 1)
     assert parse_month_year("Protokoll ER-Sitzung September 2025") == dt.date(2025, 9, 1)
@@ -271,7 +271,7 @@ def test_a_full_date_in_the_row_outranks_a_two_digit_year_in_the_file_name():
 
 
 def test_the_two_separators_of_a_date_must_match():
-    from opencommune.crawl.adapters.html_links import parse_date
+    from tractanda.crawl.adapters.html_links import parse_date
 
     assert (
         parse_date(
@@ -283,7 +283,7 @@ def test_the_two_separators_of_a_date_must_match():
 
 
 def test_two_digit_years_beyond_next_year_belong_to_the_last_century():
-    from opencommune.crawl.adapters.html_links import parse_date
+    from tractanda.crawl.adapters.html_links import parse_date
 
     assert parse_date("PQ-Es-Condemines-24.07.96.pdf").isoformat() == "1996-07-24"
     assert parse_date("Protokoll 05.07.26").isoformat() == "2026-07-05"
@@ -294,7 +294,7 @@ def test_two_digit_years_beyond_next_year_belong_to_the_last_century():
 
 
 def test_the_earliest_full_date_in_a_string_wins():
-    from opencommune.crawl.adapters.html_links import parse_date
+    from tractanda.crawl.adapters.html_links import parse_date
 
     # a two-day session folder: the day-first date at the start, not the year-first artefact inside it
     assert (
@@ -329,7 +329,7 @@ def test_row_context_prefers_the_cell_when_it_carries_a_date():
 def test_custom_date_regex_accepts_a_month_name_in_the_middle_group():
     import datetime as dt
 
-    from opencommune.crawl.adapters.html_links import parse_date
+    from tractanda.crawl.adapters.html_links import parse_date
 
     year_first = r"(\d{4})_([a-zéû]+)_(\d{1,2})"
     assert parse_date("cm_pv_2024_avril_16", year_first, "ymd") == dt.date(2024, 4, 16)

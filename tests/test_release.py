@@ -6,8 +6,8 @@ from dataclasses import asdict, astuple
 
 import pytest
 
-from opencommune import fulltext, release
 from tests.scope_data import DOCUMENTS, privacy_db, serving_db, text_db
+from tractanda import fulltext, release
 
 DAY = dt.date(2026, 11, 26)
 BASELINE = release.Release("2026.11.17", "2026-11-17", 1, 2, 1, 2, 0, "cls", None, "baseline")

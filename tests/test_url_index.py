@@ -5,9 +5,9 @@ import json
 
 import pytest
 
-from opencommune.config import settings
-from opencommune.crawl import store
-from opencommune.schemas import RawSidecar
+from tractanda.config import settings
+from tractanda.crawl import store
+from tractanda.schemas import RawSidecar
 
 SHA1, SHA2, SHA3 = "1" * 64, "2" * 64, "3" * 64
 

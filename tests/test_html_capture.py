@@ -12,10 +12,10 @@ import httpx
 import pytest
 from pydantic import ValidationError
 
-from opencommune import catalog
-from opencommune.config import settings
-from opencommune.crawl import fetch, html_document, http, store
-from opencommune.schemas import (
+from tractanda import catalog
+from tractanda.config import settings
+from tractanda.crawl import fetch, html_document, http, store
+from tractanda.schemas import (
     AdapterConfig,
     AdapterStep,
     CommuneConfig,

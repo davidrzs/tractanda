@@ -69,8 +69,8 @@ HARBOR_REPO=/path/to/harbor-env CLAUDE_OAUTH_ENV=/path/to/.env \
   "$RUNS_DIR/jobs" 20 claude-sonnet-5-5 \
   --ae CLAUDE_CODE_AUTO_COMPACT_WINDOW=90000
 
-# 4. Import into process.db; `opencommune build` then takes the figures of the passed tasks
-uv run opencommune finance import "$RUNS_DIR/jobs/pilot3"
+# 4. Import into process.db; `tractanda build` then takes the figures of the passed tasks
+uv run tractanda finance import "$RUNS_DIR/jobs/pilot3"
 
 # 5. Report usage & score against official cantonal datasets (LU, AG, BE)
 uv run python extract/finance/report.py "$RUNS_DIR/jobs/pilot3"

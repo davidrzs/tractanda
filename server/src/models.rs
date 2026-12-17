@@ -47,13 +47,13 @@ pub struct CommuneDetail {
     /// Documents per year and section family, newest year first.
     #[sqlx(skip)]
     pub holdings: Vec<Holding>,
-    /// Machine-written overview cards and questions (`opencommune brief`), when available.
+    /// Machine-written overview cards and questions (`tractanda brief`), when available.
     #[sqlx(skip)]
     pub brief: Option<CommuneBrief>,
 }
 
 /// Machine-written overview of a commune's recent documents: scannable decision cards and
-/// grounded questions (`opencommune brief`). No person has checked them.
+/// grounded questions (`tractanda brief`). No person has checked them.
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[schemars(crate = "rmcp::schemars")]
 pub struct CommuneBrief {

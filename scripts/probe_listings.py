@@ -25,14 +25,14 @@ import httpx
 from bs4 import BeautifulSoup
 from probe_wordpress import DeferredNetwork, ScopedPoliteness
 
-from opencommune.config import settings
-from opencommune.crawl import fetch, http
-from opencommune.crawl.adapters.html_links import _base_href, is_pdf_candidate, unwrap_viewer
-from opencommune.crawl.iweb import clean_url, same_site
-from opencommune.crawl.linked_archive import LinkedSource
-from opencommune.crawl.linked_archive import documents as archive_documents
-from opencommune.crawl.sites.nextjs import link_tags as nextjs_links
-from opencommune.register import load_register
+from tractanda.config import settings
+from tractanda.crawl import fetch, http
+from tractanda.crawl.adapters.html_links import _base_href, is_pdf_candidate, unwrap_viewer
+from tractanda.crawl.iweb import clean_url, same_site
+from tractanda.crawl.linked_archive import LinkedSource
+from tractanda.crawl.linked_archive import documents as archive_documents
+from tractanda.crawl.sites.nextjs import link_tags as nextjs_links
+from tractanda.register import load_register
 
 WORDS = re.compile(
     r"protokoll|proc[eè]s|verb(?:al|aux)|beschl|gemeindeversammlung|urversammlung|"

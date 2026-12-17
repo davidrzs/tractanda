@@ -6,8 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from opencommune.config import settings
-from opencommune.crawl import linked_archive, scheduling, store, wordpress
+from tractanda.config import settings
+from tractanda.crawl import linked_archive, scheduling, store, wordpress
 
 
 class FakeClock:

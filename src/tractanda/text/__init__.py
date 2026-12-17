@@ -9,7 +9,7 @@
    appends each answer to its chunk's result file.
 4. `store`: text.db, the text of every page from every pass and queue.
 
-`opencommune text` runs them; passes and queues live in DATA_DIR/text. A worker needs the PaddleX
+`tractanda text` runs them; passes and queues live in DATA_DIR/text. A worker needs the PaddleX
 service, with PaddleOCR-VL behind a vLLM server, on a GPU next to it. Page text can name people, so
 it stays in DATA_DIR and is never published as it is.
 """

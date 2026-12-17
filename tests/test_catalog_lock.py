@@ -1,8 +1,8 @@
 import fcntl
 
-from opencommune import db
-from opencommune.cli import database
-from opencommune.config import settings
+from tractanda import db
+from tractanda.cli import database
+from tractanda.config import settings
 
 
 def test_catalog_command_skips_concurrent_refresh(tmp_path, monkeypatch, capsys):

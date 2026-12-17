@@ -9,7 +9,7 @@ serves together with the JSON API on the same origin. Node is needed only to bui
 Start the Rust server against a database (`../server/API.md`):
 
 ```sh
-cd server && DATABASE_PATH=../data/opencommune.db cargo run
+cd server && DATABASE_PATH=../data/tractanda.db cargo run
 ```
 
 In another terminal:

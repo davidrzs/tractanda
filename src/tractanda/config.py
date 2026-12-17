@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     config_dir: Path | None = None
     raw_data_dir: Path | None = None
     raw_min_free_bytes: int = Field(default=1024**3, ge=0)
-    database_url: str = "sqlite:///data/opencommune.db"
+    database_url: str = "sqlite:///data/tractanda.db"
     user_agent: str | None = None
     request_delay_seconds: float = 1.0
     # A disk that is not backed up, for what can be made again: rendered model requests wait here
@@ -61,7 +61,7 @@ class Settings(BaseSettings):
     def built_dir(self) -> Path:
         return self.scratch_dir if self.scratch_dir is not None else self.data_dir
 
-    # The serving database `opencommune build` writes and the web server reads.
+    # The serving database `tractanda build` writes and the web server reads.
     @property
     def serving_db(self) -> Path:
         return self.built_dir / "serving.db"
@@ -72,7 +72,7 @@ class Settings(BaseSettings):
     def text_dir(self) -> Path:
         return self.data_dir / "text"
 
-    # The text of every page from every imported pass and queue (`opencommune text import`).
+    # The text of every page from every imported pass and queue (`tractanda text import`).
     @property
     def text_db(self) -> Path:
         return self.built_dir / "text.db"
@@ -83,12 +83,12 @@ class Settings(BaseSettings):
     def privacy_dir(self) -> Path:
         return self.data_dir / "privacy"
 
-    # What the privacy check found on each page (`opencommune privacy import`).
+    # What the privacy check found on each page (`tractanda privacy import`).
     @property
     def privacy_db(self) -> Path:
         return self.built_dir / "privacy.db"
 
-    # The full-text index of page text (`opencommune build-fulltext`), redacted. Private: the
+    # The full-text index of page text (`tractanda build-fulltext`), redacted. Private: the
     # redaction misses some names, and the index holds every word and its position.
     @property
     def fulltext_db(self) -> Path:

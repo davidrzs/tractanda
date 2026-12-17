@@ -4,9 +4,9 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from opencommune.config import settings
-from opencommune.crawl import http, linked_archive
-from opencommune.crawl.sites.sh_cms import document_urls, file_node_urls
+from tractanda.config import settings
+from tractanda.crawl import http, linked_archive
+from tractanda.crawl.sites.sh_cms import document_urls, file_node_urls
 
 LISTING = "https://oberhallau.ch/CMS/content?contentid=4347105&language=DE"
 FILE = "https://oberhallau.ch/CMS/content?contentid=9001&language=DE"

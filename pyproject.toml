@@ -1,5 +1,5 @@
 [project]
-name = "opencommune"
+name = "tractanda"
 version = "0.1.0"
 description = "Tractanda: crawler and database build for an open archive of Swiss municipal documents"
 readme = "README.md"
@@ -22,7 +22,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# The privacy check's worker (`opencommune privacy detect`); it runs on a GPU machine.
+# The privacy check's worker (`tractanda privacy detect`); it runs on a GPU machine.
 privacy = ["gheim[local]==0.1.11", "huggingface-hub"]
 
 [project.urls]
@@ -31,7 +31,7 @@ Repository = "https://github.com/davidrzs/tractanda"
 Issues = "https://github.com/davidrzs/tractanda/issues"
 
 [project.scripts]
-opencommune = "opencommune.cli:app"
+tractanda = "tractanda.cli:app"
 
 [dependency-groups]
 dev = [

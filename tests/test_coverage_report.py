@@ -3,7 +3,7 @@ import json
 import sqlite3
 from types import SimpleNamespace
 
-from opencommune.crawl.coverage_report import build_report, checkpoint, markdown
+from tractanda.crawl.coverage_report import build_report, checkpoint, markdown
 
 TODAY = dt.date(2026, 9, 26)
 

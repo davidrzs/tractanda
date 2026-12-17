@@ -25,8 +25,8 @@ from urllib.parse import urljoin, urlsplit
 from bs4 import BeautifulSoup
 from probe_vendors import get
 
-from opencommune.crawl.adapters.html_links import HtmlLinksAdapter, parse_date
-from opencommune.schemas import AdapterStep
+from tractanda.crawl.adapters.html_links import HtmlLinksAdapter, parse_date
+from tractanda.schemas import AdapterStep
 
 ADAPTER = HtmlLinksAdapter()
 TODAY = dt.date.today()

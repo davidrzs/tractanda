@@ -8,9 +8,9 @@ import sqlite3
 from contextlib import closing
 from importlib.resources import files
 
-from opencommune.privacy import detect
-from opencommune.privacy import store as privacy_store
-from opencommune.text import store
+from tractanda.privacy import detect
+from tractanda.privacy import store as privacy_store
+from tractanda.text import store
 
 A, BULLETIN, PRIVATE, D = ("a" * 64, "b" * 64, "c" * 64, "d" * 64)
 LONG = "Der Gemeinderat beantragt einen Kredit."
@@ -47,7 +47,7 @@ PAGES = [
 
 def serving_db(path, documents=DOCUMENTS, sections=SECTIONS):
     with closing(sqlite3.connect(path)) as db:
-        db.executescript(files("opencommune").joinpath("serving.sql").read_text())
+        db.executescript(files("tractanda").joinpath("serving.sql").read_text())
         db.execute("INSERT INTO runs VALUES ('cls', 'classification', 'm', '{}', 'note', 4)")
         db.executemany(
             "INSERT INTO documents (sha256, first_seen, page_count, run_id, kind, body_kind, "

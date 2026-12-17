@@ -303,7 +303,7 @@ def main() -> None:
         if data_env:
             base = Path(data_env)
         else:
-            from opencommune.config import settings
+            from tractanda.config import settings
 
             base = settings.data_dir
         off_dir = base / "official"

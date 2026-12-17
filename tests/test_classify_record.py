@@ -3,7 +3,7 @@ import re
 
 import pytest
 
-from opencommune.classify import record
+from tractanda.classify import record
 
 
 def write_drafts(folder, settings=None):

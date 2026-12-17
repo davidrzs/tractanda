@@ -5,8 +5,8 @@ import json
 
 import pytest
 
-from opencommune.crawl.adapters.sh_cms import ShCmsAdapter, _group_date, node_url
-from opencommune.schemas import AdapterConfig, AdapterStep, SourceConfig
+from tractanda.crawl.adapters.sh_cms import ShCmsAdapter, _group_date, node_url
+from tractanda.schemas import AdapterConfig, AdapterStep, SourceConfig
 
 ADAPTER = ShCmsAdapter()
 BASE = "https://www.example.ch/CMS/content?contentid=4040278&language=DE"

@@ -6,8 +6,8 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 import yaml
 
-from opencommune.crawl import archive_config, wordpress
-from opencommune.register import RegisterEntry
+from tractanda.crawl import archive_config, wordpress
+from tractanda.register import RegisterEntry
 
 
 @pytest.fixture

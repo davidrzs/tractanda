@@ -8,19 +8,19 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
-use opencommune_server::ask::challenge::solve;
-use opencommune_server::ask::{Ask, Settings};
-use opencommune_server::site::Site;
-use opencommune_server::usage::Usage;
-use opencommune_server::{AppState, app, db, mcp};
 use rig_core::completion::{GenerationOptions, Usage as Tokens};
 use rig_core::message::{AssistantContent, ToolName};
 use rig_core::test_utils::{MockCompletionModel, MockTurn};
 use serde_json::{Value, json};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool};
 use tower::ServiceExt;
+use tractanda_server::ask::challenge::solve;
+use tractanda_server::ask::{Ask, Settings};
+use tractanda_server::site::Site;
+use tractanda_server::usage::Usage;
+use tractanda_server::{AppState, app, db, mcp};
 
-const SERVING: &str = include_str!("../../src/opencommune/serving.sql");
+const SERVING: &str = include_str!("../../src/tractanda/serving.sql");
 
 const ROWS: &str = r#"
 INSERT INTO communes VALUES
@@ -48,7 +48,7 @@ fn temp_path(name: &str) -> PathBuf {
     static N: AtomicUsize = AtomicUsize::new(0);
     let n = N.fetch_add(1, Ordering::Relaxed);
     std::env::temp_dir().join(format!(
-        "opencommune-ask-test-{}-{n}-{name}",
+        "tractanda-ask-test-{}-{n}-{name}",
         std::process::id()
     ))
 }

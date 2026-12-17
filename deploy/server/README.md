@@ -5,20 +5,20 @@ in front terminates HTTPS. Nothing else runs on the server: no Python, no Node.
 
 Layout:
 
-1. `/opt/opencommune/opencommune-server`: the release binary (`make server`).
-2. `/opt/opencommune/site/`: the static front end (`make frontend`, the contents of `frontend/build`).
-3. `/opt/opencommune/data/opencommune.db`: a copy of the serving database that `opencommune build`
+1. `/opt/tractanda/tractanda-server`: the release binary (`make server`).
+2. `/opt/tractanda/site/`: the static front end (`make frontend`, the contents of `frontend/build`).
+3. `/opt/tractanda/data/tractanda.db`: a copy of the serving database that `tractanda build`
    writes to `serving.db` in `SCRATCH_DIR` (or `DATA_DIR`) (out of WAL mode, so the read-only server needs no `-shm` file),
-   and next to it `fulltext.db`, the full-text index `opencommune build-fulltext` writes from it.
-4. `/var/lib/opencommune/usage.sqlite3`: usage statistics, written by the server.
+   and next to it `fulltext.db`, the full-text index `tractanda build-fulltext` writes from it.
+4. `/var/lib/tractanda/usage.sqlite3`: usage statistics, written by the server.
 
 Install:
 
 ```sh
-cp opencommune.service /etc/systemd/system/
+cp tractanda.service /etc/systemd/system/
 cp Caddyfile /etc/caddy/Caddyfile
 systemctl daemon-reload
-systemctl enable --now opencommune
+systemctl enable --now tractanda
 systemctl reload caddy
 ```
 
@@ -26,29 +26,29 @@ Usage report: `GET /api/usage` (`server/API.md`) needs a token. Make one and kee
 password manager:
 
 ```sh
-install -d -m 700 /etc/opencommune
-printf 'USAGE_TOKEN=%s\n' "$(openssl rand -hex 32)" > /etc/opencommune/secrets.env
-chmod 600 /etc/opencommune/secrets.env
+install -d -m 700 /etc/tractanda
+printf 'USAGE_TOKEN=%s\n' "$(openssl rand -hex 32)" > /etc/tractanda/secrets.env
+chmod 600 /etc/tractanda/secrets.env
 ```
 
 The answer above the search results (the chatbot) is on once its model key is in the same file:
 add a line `ASK_API_KEY=...` (a key of its own, on prepaid credits without automatic reload) and
-restart. `touch /var/lib/opencommune/ask-off` turns it off without a restart; removing the file
-turns it on again. (The service cannot see into `/etc/opencommune`, so the file lives in its state
+restart. `touch /var/lib/tractanda/ask-off` turns it off without a restart; removing the file
+turns it on again. (The service cannot see into `/etc/tractanda`, so the file lives in its state
 folder; a path it cannot check counts as off.) Its other settings (provider, model, daily dollars): `server/API.md`.
 
 When the key's credit or spend limit runs out, the provider refuses; the question ends with "answers
 are not available right now; the search keeps working", and answers pause for 15 minutes, then
 the next question tries again. Answers kept from the last 7 days are still given. The log says so
-(`journalctl -u opencommune | grep no_credit`, an error line) and the usage report counts
+(`journalctl -u tractanda | grep no_credit`, an error line) and the usage report counts
 `no_credit`. Top up or raise the limit: answers come back within 15 minutes, without a restart.
 
-To update, replace the binary, the site or the database and run `systemctl restart opencommune`.
-New data goes out as a version: `opencommune build`, `opencommune build-fulltext` and
-`opencommune release --note "..."` on the build machine, then both database files together; commit
+To update, replace the binary, the site or the database and run `systemctl restart tractanda`.
+New data goes out as a version: `tractanda build`, `tractanda build-fulltext` and
+`tractanda release --note "..."` on the build machine, then both database files together; commit
 `data/releases.csv`. When a new server needs new tables, deploy the database first: the running
 server ignores tables it does not know, and a new server refuses to start without them.
-Logs: `journalctl -u opencommune`. Settings: `server/API.md`.
+Logs: `journalctl -u tractanda`. Settings: `server/API.md`.
 
 Search engines: with `SEARCH_INDEXING=true` the pages may be indexed and `robots.txt` lists the
 sitemap; with `false` every response says `noindex`. The commune and canton pages stay `noindex`

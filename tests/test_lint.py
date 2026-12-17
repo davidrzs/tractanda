@@ -7,9 +7,9 @@ import pathlib
 import yaml
 from typer.testing import CliRunner
 
-from opencommune.cli import app
-from opencommune.communes import bfs_register
-from opencommune.lint import lint_communes
+from tractanda.cli import app
+from tractanda.communes import bfs_register
+from tractanda.lint import lint_communes
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 

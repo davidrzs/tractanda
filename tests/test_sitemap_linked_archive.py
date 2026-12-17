@@ -5,9 +5,9 @@ import json
 import httpx
 import pytest
 
-from opencommune.config import settings
-from opencommune.crawl import discovery, http, linked_archive, store
-from opencommune.register import RegisterEntry
+from tractanda.config import settings
+from tractanda.crawl import discovery, http, linked_archive, store
+from tractanda.register import RegisterEntry
 
 HOST = "https://commune.test"
 ROOT = HOST + "/sitemap.xml"

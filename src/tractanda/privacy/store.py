@@ -1,6 +1,6 @@
 """The privacy database, privacy.db: what the privacy check found on each page.
 
-Only `opencommune privacy import` writes it. A run is a privacy queue; importing it again replaces
+Only `tractanda privacy import` writes it. A run is a privacy queue; importing it again replaces
 its rows, so a queue can be imported while it is still being worked on. A finding holds the
 SHA-256 of the text that was checked, so the index build (`checked`) uses it only for that same
 text, and the next queue leaves out the pages already checked.
@@ -63,7 +63,7 @@ def checked(db: sqlite3.Connection, sha256: str) -> dict[tuple[int, str], list]:
 
 
 def import_queue(db: sqlite3.Connection, name: str, queue: Queue) -> dict:
-    """A privacy queue from `opencommune privacy queue`, with the answers it has so far."""
+    """A privacy queue from `tractanda privacy queue`, with the answers it has so far."""
     insert = "INSERT INTO findings VALUES (?, ?, ?, ?, ?, ?, ?)"
     with db:
         db.execute("DELETE FROM findings WHERE run = ?", (name,))

@@ -3,28 +3,28 @@ Description=Tractanda web server (website, JSON API, MCP)
 After=network.target
 
 [Service]
-ExecStart=/opt/opencommune/opencommune-server
+ExecStart=/opt/tractanda/tractanda-server
 Environment=BIND=127.0.0.1:8000
-Environment=DATABASE_PATH=/opt/opencommune/data/opencommune.db
-Environment=STATIC_DIR=/opt/opencommune/site
-Environment=USAGE_PATH=/var/lib/opencommune/usage.sqlite3
+Environment=DATABASE_PATH=/opt/tractanda/data/tractanda.db
+Environment=STATIC_DIR=/opt/tractanda/site
+Environment=USAGE_PATH=/var/lib/tractanda/usage.sqlite3
 Environment=MCP_ALLOWED_HOSTS=www.tractanda.ch,tractanda.ch,opencommune.ch,www.opencommune.ch,localhost,127.0.0.1
 Environment=PUBLIC_URL=https://www.tractanda.ch
 # The bare name and the former names: sent on to PUBLIC_URL and counted.
 Environment=FORMER_HOSTS=tractanda.ch,opencommune.ch,www.opencommune.ch
 # The chatbot's questions (kept 90 days) and daily counts; it is on while ASK_API_KEY is set in
 # secrets.env, and off while the file ASK_OFF_FILE exists.
-Environment=ASK_PATH=/var/lib/opencommune/ask.sqlite3
-# (in the state folder: the service runs as a dynamic user and cannot see into /etc/opencommune)
-Environment=ASK_OFF_FILE=/var/lib/opencommune/ask-off
+Environment=ASK_PATH=/var/lib/tractanda/ask.sqlite3
+# (in the state folder: the service runs as a dynamic user and cannot see into /etc/tractanda)
+Environment=ASK_OFF_FILE=/var/lib/tractanda/ask-off
 # USAGE_TOKEN for the operator's report GET /api/usage and ASK_API_KEY for the chatbot, readable
 # by root only (see README.md).
-EnvironmentFile=-/etc/opencommune/secrets.env
+EnvironmentFile=-/etc/tractanda/secrets.env
 # Search engines may index the pages, the commune pages included.
 Environment=SEARCH_INDEXING=true
 Environment=SEARCH_INDEX_COMMUNES=true
 DynamicUser=yes
-StateDirectory=opencommune
+StateDirectory=tractanda
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes

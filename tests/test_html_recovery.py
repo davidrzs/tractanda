@@ -2,9 +2,9 @@ from pathlib import Path
 
 from bs4 import BeautifulSoup
 
-from opencommune.crawl.discovery import page_links
-from opencommune.crawl.html_parse import parse_html
-from opencommune.crawl.linked_archive import LinkedSource, documents
+from tractanda.crawl.discovery import page_links
+from tractanda.crawl.html_parse import parse_html
+from tractanda.crawl.linked_archive import LinkedSource, documents
 
 
 def test_malformed_cdata_page_keeps_documents_and_navigation():

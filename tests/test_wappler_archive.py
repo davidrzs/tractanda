@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from opencommune.config import settings
-from opencommune.crawl import http, linked_archive, store
-from opencommune.crawl.sites import wappler
+from tractanda.config import settings
+from tractanda.crawl import http, linked_archive, store
+from tractanda.crawl.sites import wappler
 
 HOST = "https://commune.test"
 GD = HOST + "/dmxConnect/api/gd_content.php?url=reglemente-verordnungen"

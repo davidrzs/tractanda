@@ -1,7 +1,7 @@
 """Build stage: the serving database the Rust server reads (`serving.sql`), written from scratch into
 a new file that replaces the old one only when it is complete.
 
-Sources: the communes and the catalogue in the main database (`opencommune catalog`), the URL
+Sources: the communes and the catalogue in the main database (`tractanda catalog`), the URL
 index (when a file was first downloaded), the classification answers in the processing database,
 the prompt records of the classification runs, the coverage register, the access observations and
 the ledger of released versions (`release`).

@@ -1,7 +1,7 @@
 """OCR: which pages are read (`choose`), and one worker that claims chunks of a queue, renders their
 pages and sends them to PaddleOCR-VL.
 
-`choose` takes the pages in scope (opencommune.scope) without usable text (none, too little, or a
+`choose` takes the pages in scope (tractanda.scope) without usable text (none, too little, or a
 garbled text layer) that no OCR run has answered yet.
 
 The pages are read by PaddleX's PaddleOCR-VL-1.6 pipeline, run as PaddleX's local service with the

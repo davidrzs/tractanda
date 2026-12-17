@@ -7,9 +7,9 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from opencommune.config import settings
-from opencommune.crawl import cooldown, http, store, wordpress
-from opencommune.register import RegisterEntry
+from tractanda.config import settings
+from tractanda.crawl import cooldown, http, store, wordpress
+from tractanda.register import RegisterEntry
 
 HOST = "https://example.test"
 ENDPOINT = HOST + "/wp-json/wp/v2/media"
@@ -320,7 +320,7 @@ def test_restricted_record_does_not_discard_public_media_or_stop_pagination(site
 def test_cli_validates_only_the_selected_sources(monkeypatch):
     from typer.testing import CliRunner
 
-    from opencommune.cli import app
+    from tractanda.cli import app
 
     good, stale = config(), config().model_copy(update={"bfs_id": 9999})
     monkeypatch.setattr(wordpress, "load_sources", lambda: [good, stale])

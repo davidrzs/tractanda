@@ -4,12 +4,12 @@ import json
 
 import httpx
 
-from opencommune import register
-from opencommune.config import settings
-from opencommune.crawl import http, linked_archive, store
-from opencommune.crawl.html_parse import parse_html
-from opencommune.crawl.sites.skr_file import document_urls
-from opencommune.register import RegisterEntry
+from tractanda import register
+from tractanda.config import settings
+from tractanda.crawl import http, linked_archive, store
+from tractanda.crawl.html_parse import parse_html
+from tractanda.crawl.sites.skr_file import document_urls
+from tractanda.register import RegisterEntry
 
 
 def test_extracts_id_matched_routes_from_widget_json_without_js_execution():

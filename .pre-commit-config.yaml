@@ -23,25 +23,25 @@ repos:
     hooks:
       - id: lint-communes
         name: lint the commune configuration
-        entry: uv run opencommune lint-communes
+        entry: uv run tractanda lint-communes
         language: system
         files: ^data/communes\.yaml$
         pass_filenames: false
       - id: register-check
         name: check the coverage register against the configuration
-        entry: uv run opencommune register check
+        entry: uv run tractanda register check
         language: system
         files: ^data/(register/.*\.yaml|communes\.yaml)$
         pass_filenames: false
       - id: archive-source-check
         name: validate the WordPress archive sources
-        entry: uv run opencommune wordpress check
+        entry: uv run tractanda wordpress check
         language: system
         files: ^data/(archive-sources\.yaml|register/.*\.yaml)$
         pass_filenames: false
       - id: linked-source-check
         name: validate the linked archive sources
-        entry: uv run opencommune linked-archive check
+        entry: uv run tractanda linked-archive check
         language: system
         files: ^data/(linked-sources\.yaml|register/.*\.yaml)$
         pass_filenames: false

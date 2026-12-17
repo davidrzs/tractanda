@@ -17,7 +17,7 @@ search from the index of page text it builds (`fulltext.py`). Endpoints: `API.md
 | Pages for crawlers: shell, texts, rendering | `src/site.rs`; handlers in `src/routes/pages.rs` |
 | Usage statistics | `src/usage.rs` |
 | Errors | `src/error.rs` |
-| Tables the Python build must write | `../src/opencommune/serving.sql`; the full-text index: `SCHEMA` in `../src/opencommune/fulltext.py` |
+| Tables the Python build must write | `../src/tractanda/serving.sql`; the full-text index: `SCHEMA` in `../src/tractanda/fulltext.py` |
 | Integration tests | `tests/api.rs`, the databases created in the test from `serving.sql` and `fulltext.py` |
 
 ## Rules

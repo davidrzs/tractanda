@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from opencommune.crawl import http
+from tractanda.crawl import http
 
 spec = importlib.util.spec_from_file_location(
     "wordpress_probe_scope", Path(__file__).resolve().parents[1] / "scripts" / "probe_wordpress.py"

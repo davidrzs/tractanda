@@ -21,7 +21,7 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from opencommune.register import Publication, RegisterEntry, load_register, write_register
+from tractanda.register import Publication, RegisterEntry, load_register, write_register
 
 # The council a listing belongs to, from words in its URL or title; the first match wins.
 _BODY_HINTS = (

@@ -4,8 +4,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from opencommune.crawl.linked_archive import LinkedSource
-from opencommune.crawl.sites.finsta import FinstaExports, ReportChoice, from_selector
+from tractanda.crawl.linked_archive import LinkedSource
+from tractanda.crawl.sites.finsta import FinstaExports, ReportChoice, from_selector
 
 ENDPOINT = "http://publisher.test/native-report-root"
 HOST = "https://commune.test"

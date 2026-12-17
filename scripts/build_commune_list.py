@@ -1,6 +1,6 @@
 """Build data/bfs/communes_all.json: every commune of the BFS snapshot with its website and population.
 
-Input: the BFS snapshot in data/bfs/ (`opencommune bfs-sync`). One SPARQL query to Wikidata for the
+Input: the BFS snapshot in data/bfs/ (`tractanda bfs-sync`). One SPARQL query to Wikidata for the
 municipalities of Switzerland (P31 Q70208) with BFS number (P771), official website (P856) and
 population (P1082, the newest statement), sent with the crawler's User-Agent. Only ids that are in
 the snapshot are kept, so former municipalities drop out. Output rows {bfs, name, canton, website,
@@ -19,8 +19,8 @@ from pathlib import Path
 
 import httpx
 
-from opencommune.communes import bfs_register
-from opencommune.config import settings
+from tractanda.communes import bfs_register
+from tractanda.config import settings
 
 SPARQL = "https://query.wikidata.org/sparql"
 QUERY = """
@@ -43,7 +43,7 @@ def query_wikidata() -> list[dict]:
 def main(out: Path) -> None:
     snapshot = bfs_register()
     if not snapshot:
-        sys.exit("BFS snapshot missing; run `opencommune bfs-sync` first")
+        sys.exit("BFS snapshot missing; run `tractanda bfs-sync` first")
     rows: dict[int, dict] = {
         bfs: {
             "bfs": bfs,

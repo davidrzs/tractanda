@@ -1,9 +1,9 @@
 import datetime as dt
 from urllib.parse import parse_qs, urlsplit
 
-from opencommune.crawl.adapters import paris_api
-from opencommune.crawl.adapters.paris_api import ParisApiAdapter
-from opencommune.schemas import AdapterConfig, AdapterStep, SourceConfig
+from tractanda.crawl.adapters import paris_api
+from tractanda.crawl.adapters.paris_api import ParisApiAdapter
+from tractanda.schemas import AdapterConfig, AdapterStep, SourceConfig
 
 BASE = "https://www.gemeinderat-zuerich.ch/api/sitzung/searchdetails/"
 

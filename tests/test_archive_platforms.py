@@ -1,4 +1,4 @@
-from opencommune.crawl.linked_archive import LinkedSource, documents
+from tractanda.crawl.linked_archive import LinkedSource, documents
 
 
 def test_onegov_public_attachment_links_are_candidates_without_filename():
@@ -14,7 +14,7 @@ def test_onegov_public_attachment_links_are_candidates_without_filename():
 
 
 def test_quicksite_requires_reviewed_api_scope_and_keeps_document_provenance():
-    from opencommune.crawl.discovery import page_links
+    from tractanda.crawl.discovery import page_links
 
     listing = "https://municipality.example/N7/documents.html"
     endpoint = "https://municipality.example/coreapi/elasticsearch/projects/town/document/search"
@@ -35,7 +35,7 @@ def test_quicksite_requires_reviewed_api_scope_and_keeps_document_provenance():
 
 
 def test_older_quicksite_candidates_and_pagination_stay_in_reviewed_scope():
-    from opencommune.crawl.discovery import page_links
+    from tractanda.crawl.discovery import page_links
 
     listing = "https://municipality.example/documents-publics"
     ajax = "https://municipality.example/qsPortal/Ajax/get.asp"

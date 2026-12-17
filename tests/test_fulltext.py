@@ -6,11 +6,11 @@ from contextlib import closing
 import pytest
 from typer.testing import CliRunner
 
-from opencommune import fulltext
-from opencommune.cli import app
-from opencommune.config import settings
-from opencommune.privacy import redact
 from tests.scope_data import A, D, privacy_db, serving_db, text_db
+from tractanda import fulltext
+from tractanda.cli import app
+from tractanda.config import settings
+from tractanda.privacy import redact
 
 
 def found_in(text):

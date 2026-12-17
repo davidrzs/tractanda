@@ -13,7 +13,7 @@ from pathlib import Path
 
 import certifi
 
-from opencommune.config import settings
+from tractanda.config import settings
 
 
 def build(output: Path, directory: Path) -> Path:

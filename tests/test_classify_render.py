@@ -7,8 +7,8 @@ import time
 import pymupdf
 import pytest
 
-from opencommune.classify import record
-from opencommune.classify.render import Rendered, document_request, pages_to_send, render_all
+from tractanda.classify import record
+from tractanda.classify.render import Rendered, document_request, pages_to_send, render_all
 
 ROW = {"sha256": "ab" * 32, "canton": "ZH", "commune_name": "Musterdorf"}
 # The request the first implementation built for the PDF below with classify-65e415a748e2 and

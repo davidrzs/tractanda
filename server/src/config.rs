@@ -54,7 +54,7 @@ impl Config {
             return Err("USAGE_TOKEN: shorter than 32 characters".into());
         }
         let database_path: PathBuf = var("DATABASE_PATH")
-            .unwrap_or_else(|| "data/opencommune.db".into())
+            .unwrap_or_else(|| "data/tractanda.db".into())
             .into();
         Ok(Self {
             fulltext_path: var("FULLTEXT_PATH").map_or_else(

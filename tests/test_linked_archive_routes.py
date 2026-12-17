@@ -2,7 +2,7 @@
 
 import pytest
 
-from opencommune.crawl.linked_archive import LinkedSource, documents
+from tractanda.crawl.linked_archive import LinkedSource, documents
 
 
 @pytest.mark.parametrize(

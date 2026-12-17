@@ -139,7 +139,7 @@ class SourceConfig(BaseModel):
 
 
 class CommuneConfig(BaseModel):
-    """One entry of data/communes.yaml. Unknown keys are an error (`opencommune lint-communes`)."""
+    """One entry of data/communes.yaml. Unknown keys are an error (`tractanda lint-communes`)."""
 
     model_config = ConfigDict(extra="forbid")
 

@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from opencommune.config import settings
-from opencommune.crawl import http, linked_archive, store
-from opencommune.crawl.sites import legislative
+from tractanda.config import settings
+from tractanda.crawl import http, linked_archive, store
+from tractanda.crawl.sites import legislative
 
 MUNICIPAL = "https://municipal.test"
 API = "https://legislativo.test"

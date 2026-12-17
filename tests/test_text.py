@@ -13,12 +13,12 @@ import pymupdf
 import pytest
 from typer.testing import CliRunner
 
-from opencommune import scope
-from opencommune.cli import app
-from opencommune.config import settings
-from opencommune.text import layer, ocr, store
-from opencommune.text.queue import MAX_TRIES, STALE_SECONDS, Queue
 from tests import scope_data
+from tractanda import scope
+from tractanda.cli import app
+from tractanda.config import settings
+from tractanda.text import layer, ocr, store
+from tractanda.text.queue import MAX_TRIES, STALE_SECONDS, Queue
 
 
 def stored_pdf(raw, texts):

@@ -1,4 +1,4 @@
--- The serving database: one SQLite file that `opencommune build` writes from scratch and the Rust
+-- The serving database: one SQLite file that `tractanda build` writes from scratch and the Rust
 -- server only reads. Model answers enter only as enumerated fields, page numbers, dates, numbers
 -- as printed (the financial figures), and the title and body as printed, in which the classifier
 -- wrote private names as [name] (every prompt record the build reads asks for this). The server's integration tests create their database from
@@ -148,7 +148,7 @@ CREATE INDEX IF NOT EXISTS access_observations_commune
 
 -- The released versions of the data, oldest first: the ledger data/releases.csv as it stood when
 -- this file was built. The version this file belongs to is released after it is built, so its row
--- is not here; the full-text index carries it (`opencommune release`, release.py).
+-- is not here; the full-text index carries it (`tractanda release`, release.py).
 CREATE TABLE IF NOT EXISTS releases (
     version TEXT PRIMARY KEY,       -- 2026.11.26; 2026.11.26.2 for a second release that day
     date TEXT NOT NULL,             -- ISO date of the release
@@ -169,8 +169,8 @@ CREATE TABLE IF NOT EXISTS downloads (
 ) WITHOUT ROWID;
 
 -- Financial figures of the budgets and accounts, as the finance extraction read them
--- (extract/finance, imported with `opencommune finance import`): one per commune, year, kind and
--- key, chosen from the tasks the checker passed (opencommune/finance/build.py says how). Each is
+-- (extract/finance, imported with `tractanda finance import`): one per commune, year, kind and
+-- key, chosen from the tasks the checker passed (tractanda/finance/build.py says how). Each is
 -- copied as printed with its document and page; the value carries the economic sign, + for a
 -- surplus and - for a deficit, whatever the table prints.
 CREATE TABLE IF NOT EXISTS finance_values (
@@ -200,7 +200,7 @@ CREATE TABLE IF NOT EXISTS finance_years (
     PRIMARY KEY (bfs_id, year, kind)
 ) WITHOUT ROWID;
 
--- Machine-written commune overview cards and questions (`opencommune brief`): one per commune,
+-- Machine-written commune overview cards and questions (`tractanda brief`): one per commune,
 -- validated so every cited document and page exists in this serving database.
 CREATE TABLE IF NOT EXISTS commune_briefs (
     bfs_id INTEGER PRIMARY KEY REFERENCES communes (bfs_id),

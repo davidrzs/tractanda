@@ -1,8 +1,8 @@
 import httpx
 import pytest
 
-from opencommune.crawl import access, http
 from scripts.robots_check import verdicts
+from tractanda.crawl import access, http
 
 
 @pytest.fixture(autouse=True)

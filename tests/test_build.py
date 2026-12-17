@@ -4,12 +4,12 @@ import sqlite3
 
 import pytest
 
-from opencommune import build, release
-from opencommune.classify.store import Store
-from opencommune.config import settings
-from opencommune.crawl import access
-from opencommune.db import _make_engine, init_db
-from opencommune.register import Publication, RegisterEntry
+from tractanda import build, release
+from tractanda.classify.store import Store
+from tractanda.config import settings
+from tractanda.crawl import access
+from tractanda.db import _make_engine, init_db
+from tractanda.register import Publication, RegisterEntry
 
 REGISTER = [
     RegisterEntry(
@@ -56,7 +56,7 @@ def corpus(tmp_path, monkeypatch):
     settings.ensure_dirs()
     monkeypatch.setattr(build, "load_register", lambda: REGISTER)
     monkeypatch.setattr(build, "load_communes", lambda: [])
-    main = tmp_path / "opencommune.db"
+    main = tmp_path / "tractanda.db"
     engine = _make_engine(f"sqlite:///{main}")
     init_db(engine)
     engine.dispose()
@@ -388,8 +388,8 @@ def add_finance(
     finished="2026-12-03T13:00:00Z",
     gaps=((2025, "accounts", "unreadable"),),
 ):
-    """Finance figures in the processing database, as `opencommune finance import` writes them."""
-    from opencommune.finance import store as finance_store
+    """Finance figures in the processing database, as `tractanda finance import` writes them."""
+    from tractanda.finance import store as finance_store
 
     with closing_db(finance_store.connect(process)) as db, db:
         db.execute(

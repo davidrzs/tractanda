@@ -8,9 +8,9 @@ from pathlib import Path
 import httpx
 import pytest
 
-from opencommune.config import settings
-from opencommune.crawl import http
-from opencommune.register import RegisterEntry
+from tractanda.config import settings
+from tractanda.crawl import http
+from tractanda.register import RegisterEntry
 
 _SPEC = importlib.util.spec_from_file_location(
     "wordpress_probe_script", Path(__file__).resolve().parents[1] / "scripts/probe_wordpress.py"

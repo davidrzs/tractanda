@@ -15,8 +15,8 @@ import pathlib
 
 import pytest
 
-from opencommune.crawl.adapters import Link, get_adapter
-from opencommune.schemas import AdapterStep
+from tractanda.crawl.adapters import Link, get_adapter
+from tractanda.schemas import AdapterStep
 
 FIX = pathlib.Path(__file__).parent / "fixtures"
 CASES = sorted(FIX.glob("*/*/step.json"))

@@ -3,8 +3,8 @@
 import pytest
 from bs4 import BeautifulSoup
 
-from opencommune.crawl.adapters.html_links import is_pdf_candidate
-from opencommune.crawl.linked_archive import LinkedSource, documents
+from tractanda.crawl.adapters.html_links import is_pdf_candidate
+from tractanda.crawl.linked_archive import LinkedSource, documents
 
 
 @pytest.mark.parametrize(

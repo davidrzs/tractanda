@@ -1,4 +1,4 @@
-"""`opencommune text`: the text of each page, from the PDF's text layer or by OCR.
+"""`tractanda text`: the text of each page, from the PDF's text layer or by OCR.
 
 Passes and queues are named and live in DATA_DIR/text: `layers/<name>/` holds a text layer pass,
 `queues/<name>/` an OCR queue with its answers. `import` copies either into text.db.
@@ -45,7 +45,7 @@ def layer(
     """Read the text layer of the pages of the given section types with PyMuPDF, less those text.db
     has from another pass.
 
-    Writes pages.jsonl (one line per page, see opencommune.text.layer) and settings.json."""
+    Writes pages.jsonl (one line per page, see tractanda.text.layer) and settings.json."""
     import pymupdf
 
     from ..text import layer as text_layer
@@ -94,7 +94,7 @@ def queue(
 ) -> None:
     """Choose the pages for OCR and write them as a queue of chunks for `text ocr`.
 
-    The pages are those in scope (opencommune.scope) without usable text in text.db (none, fewer
+    The pages are those in scope (tractanda.scope) without usable text in text.db (none, fewer
     than scope.MIN_CHARS non-space characters, or a garbled text layer) that no OCR run has
     answered."""
     from .. import scope

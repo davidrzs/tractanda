@@ -22,7 +22,7 @@ data/*
 !data/archive-sources.yaml
 !data/linked-sources.yaml
 !data/cantons.yaml
-# the ledger of released versions (opencommune release)
+# the ledger of released versions (tractanda release)
 !data/releases.csv
 
 # editor

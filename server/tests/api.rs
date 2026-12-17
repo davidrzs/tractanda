@@ -1,5 +1,5 @@
 //! The whole server against a small database created here from the serving schema
-//! (`src/opencommune/serving.sql`) and the rows below.
+//! (`src/tractanda/serving.sql`) and the rows below.
 
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -10,16 +10,16 @@ use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode, header};
-use opencommune_server::site::{CITATION, Site};
-use opencommune_server::usage::Usage;
-use opencommune_server::{AppState, app, db};
 use serde_json::{Value, json};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool};
 use tower::ServiceExt;
+use tractanda_server::site::{CITATION, Site};
+use tractanda_server::usage::Usage;
+use tractanda_server::{AppState, app, db};
 
-const SERVING: &str = include_str!("../../src/opencommune/serving.sql");
+const SERVING: &str = include_str!("../../src/tractanda/serving.sql");
 /// The full-text index's schema, from the Python module that builds the index.
-const FULLTEXT_PY: &str = include_str!("../../src/opencommune/fulltext.py");
+const FULLTEXT_PY: &str = include_str!("../../src/tractanda/fulltext.py");
 
 fn fulltext_schema() -> &'static str {
     FULLTEXT_PY
@@ -142,7 +142,7 @@ fn temp_path(name: &str) -> PathBuf {
     static N: AtomicUsize = AtomicUsize::new(0);
     let n = N.fetch_add(1, Ordering::Relaxed);
     std::env::temp_dir().join(format!(
-        "opencommune-server-test-{}-{n}-{name}",
+        "tractanda-server-test-{}-{n}-{name}",
         std::process::id()
     ))
 }

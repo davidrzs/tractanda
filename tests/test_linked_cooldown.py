@@ -5,8 +5,8 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from opencommune.config import settings
-from opencommune.crawl import cooldown, http, linked_archive
+from tractanda.config import settings
+from tractanda.crawl import cooldown, http, linked_archive
 
 
 @pytest.mark.parametrize("status", [429, 503])

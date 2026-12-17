@@ -4,8 +4,8 @@ import json
 
 import pytest
 
-from opencommune.config import settings
-from opencommune.crawl import runlog
+from tractanda.config import settings
+from tractanda.crawl import runlog
 
 
 @pytest.fixture

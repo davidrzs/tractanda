@@ -1,7 +1,7 @@
 """The text database, text.db: the text of every page from every text layer pass and OCR
 queue, and which text counts for a page.
 
-Only `opencommune text import` writes it. A run is `layer:<name>` or `ocr:<name>`; importing a run
+Only `tractanda text import` writes it. A run is `layer:<name>` or `ocr:<name>`; importing a run
 again replaces its rows, so an OCR queue can be imported while it is still being worked on.
 
 `page_text` gives one text per page: an OCR answer if one is ok, else the text layer. When several
@@ -130,7 +130,7 @@ def _replace(
 
 
 def import_layer(db: sqlite3.Connection, name: str, root: Path) -> dict:
-    """A text layer pass from `opencommune text layer` (its directory `root`)."""
+    """A text layer pass from `tractanda text layer` (its directory `root`)."""
     settings = json.loads((root / "settings.json").read_text())
     run = f"layer:{name}"
 
@@ -150,7 +150,7 @@ def import_layer(db: sqlite3.Connection, name: str, root: Path) -> dict:
 
 
 def import_queue(db: sqlite3.Connection, name: str, queue: Queue) -> dict:
-    """An OCR queue from `opencommune text queue`, with the answers it has so far."""
+    """An OCR queue from `tractanda text queue`, with the answers it has so far."""
     run = f"ocr:{name}"
 
     def rows():

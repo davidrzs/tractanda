@@ -6,9 +6,9 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from opencommune.config import settings
-from opencommune.crawl import http
-from opencommune.crawl import linked_archive as archive
+from tractanda.config import settings
+from tractanda.crawl import http
+from tractanda.crawl import linked_archive as archive
 
 
 def test_additive_configuration_resumes_without_redownloading(tmp_path, monkeypatch):

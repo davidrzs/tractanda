@@ -1,6 +1,6 @@
 //! Full-text search over page text: the search with its facets, and the text of a range of pages.
 //!
-//! The index is `fulltext.db` (`src/opencommune/fulltext.py`), attached to every connection as the
+//! The index is `fulltext.db` (`src/tractanda/fulltext.py`), attached to every connection as the
 //! schema `fulltext`: `pages (id, sha256, page, source, run)` and `page_fts`, an FTS5 table whose
 //! rowid is `pages.id`. Section types, communes, years, bodies, languages and dates come from the
 //! serving database, joined on sha256 and page.

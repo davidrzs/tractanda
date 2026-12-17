@@ -1,4 +1,4 @@
-"""`opencommune finance`: the financial figures read by the extraction in `extract/finance`.
+"""`tractanda finance`: the financial figures read by the extraction in `extract/finance`.
 
 `import` copies Harbor jobs into the processing database; `build` takes the figures from there.
 """

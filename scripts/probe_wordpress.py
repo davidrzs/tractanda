@@ -19,10 +19,10 @@ from urllib.parse import urlencode, urlsplit, urlunsplit
 
 import httpx
 
-from opencommune.config import settings
-from opencommune.crawl import http
-from opencommune.crawl.iweb import clean_url, same_site
-from opencommune.register import load_register
+from tractanda.config import settings
+from tractanda.crawl import http
+from tractanda.crawl.iweb import clean_url, same_site
+from tractanda.register import load_register
 
 
 class DeferredNetwork(Exception):

@@ -6,9 +6,9 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
-from opencommune.cli import app
-from opencommune.communes import bfs_register, load_communes
-from opencommune.register import (
+from tractanda.cli import app
+from tractanda.communes import bfs_register, load_communes
+from tractanda.register import (
     Publication,
     RegisterEntry,
     cadence_interval_days,
@@ -17,7 +17,7 @@ from opencommune.register import (
     read_register_files,
     write_register,
 )
-from opencommune.schemas import AdapterConfig, AdapterStep, CommuneConfig
+from tractanda.schemas import AdapterConfig, AdapterStep, CommuneConfig
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
@@ -287,8 +287,8 @@ def test_register_check_command_exits_non_zero_on_problems(tmp_path):
 
 
 def test_two_bodies_on_one_listing_page_are_two_sources():
-    from opencommune.register import Publication, RegisterEntry, check
-    from opencommune.schemas import AdapterConfig, AdapterStep, CommuneConfig, SourceConfig
+    from tractanda.register import Publication, RegisterEntry, check
+    from tractanda.schemas import AdapterConfig, AdapterStep, CommuneConfig, SourceConfig
 
     url = "https://www.balm.example/protokolle"
     step = AdapterConfig(steps=[AdapterStep(selector="a")])

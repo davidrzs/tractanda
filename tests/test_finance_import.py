@@ -1,8 +1,8 @@
-"""Import of Harbor finance jobs into the processing database (opencommune.finance.store)."""
+"""Import of Harbor finance jobs into the processing database (tractanda.finance.store)."""
 
 import json
 
-from opencommune.finance import store
+from tractanda.finance import store
 
 SHA = "a" * 64
 

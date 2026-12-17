@@ -1,7 +1,7 @@
 """How deep the archive goes per commune, read from the database and the crawl state; no network
 requests.
 
-Run: opencommune coverage-report --output data/reports/coverage
+Run: tractanda coverage-report --output data/reports/coverage
 Catalogue counts are unique primary-attributed PDFs. Queue counts are URLs and
 can overlap across collectors. A drained queue is never proof of completeness.
 """

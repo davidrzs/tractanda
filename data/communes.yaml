@@ -1,5 +1,5 @@
 # Communes the crawler reads: one entry per commune, sorted by canton then name, each with its row in
-# data/register/. `opencommune lint-communes` checks this file. Adapter steps: each hop selects
+# data/register/. `tractanda lint-communes` checks this file. Adapter steps: each hop selects
 # anchors; every hop but the last yields pages to follow (newest first).
 
 - bfs_id: 4001

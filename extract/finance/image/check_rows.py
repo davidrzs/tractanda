@@ -120,7 +120,7 @@ def parse_number(printed: str, *, allow_percent: bool = False) -> Decimal | None
         return None
 
 
-# A copy of opencommune.scope.garbled, which this image cannot import; a test keeps them the same.
+# A copy of tractanda.scope.garbled, which this image cannot import; a test keeps them the same.
 _CIPHER = frozenset('!"#$&+;<>?@[\\]^{}~')
 _VOWELS = frozenset("aeiouyäöüéèàêâîôûAEIOUYÄÖÜÉÈÀÊÂÎÔÛ")
 

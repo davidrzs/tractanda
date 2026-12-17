@@ -1,9 +1,9 @@
 import datetime as dt
 from urllib.parse import parse_qs, urlsplit
 
-from opencommune.crawl.adapters import bern_axioma
-from opencommune.crawl.adapters.bern_axioma import BernAxiomaAdapter
-from opencommune.schemas import AdapterConfig, AdapterStep, SourceConfig
+from tractanda.crawl.adapters import bern_axioma
+from tractanda.crawl.adapters.bern_axioma import BernAxiomaAdapter
+from tractanda.schemas import AdapterConfig, AdapterStep, SourceConfig
 
 BASE = "https://stadtrat.bern.ch/format/module/politik_axioma/sitzungen/sitzungen_data_server.php"
 

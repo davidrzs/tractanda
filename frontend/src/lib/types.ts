@@ -107,7 +107,7 @@ export const hasDocuments = (c: Commune) => c.documents > 0;
 // the register's status for a commune whose robots.txt refuses the crawler: hatched on the map
 export const restricted = (c: Commune) => c.register_status === 'blocked_robots';
 
-// The classifier's vocabularies (src/opencommune/serving.sql), in the order the selectors list them.
+// The classifier's vocabularies (src/tractanda/serving.sql), in the order the selectors list them.
 export const SECTION_TYPES = [
   'minutes',
   'decisions',

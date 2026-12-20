@@ -19,6 +19,7 @@ DATABASE_PATH=data/tractanda.db STATIC_DIR=frontend/build server/target/release/
 | `FULLTEXT_PATH` | `fulltext.db` next to `DATABASE_PATH` | full-text index, attached read-only when the file exists and holds the index's tables; without it the full-text endpoints and tools answer that they are not available |
 | `STATIC_DIR` | `frontend/build` | built front end; `index.html` answers every other path |
 | `BIND` | `127.0.0.1:8000` | listen address |
+| `TRUSTED_PROXIES` | none | comma-separated proxy IP addresses or CIDRs whose `X-Forwarded-For` header is trusted in addition to loopback |
 | `USAGE_PATH` | `data/logs/usage.sqlite3` | usage statistics (writable, separate file) |
 | `USAGE_ENABLED` | `true` | `false`: count nothing |
 | `USAGE_VISITORS` | `true` | daily visitor estimates and the visits' steps (`POST /api/beacon`) |

@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use rig_core::completion::{Effort, Reasoning};
 
 use crate::ask::{AskConfig, Provider, Settings};
+use crate::usage::IpNet;
 
 #[derive(Clone, Debug)]
 pub struct Config {
@@ -38,6 +39,9 @@ pub struct Config {
     /// `SEARCH_INDEX_COMMUNES`: let them index the commune pages too; off, those pages say
     /// `noindex` and stay out of the sitemap.
     pub search_index_communes: bool,
+    /// `TRUSTED_PROXIES`: comma-separated proxy IP addresses or CIDRs whose `X-Forwarded-For`
+    /// header is trusted in addition to loopback.
+    pub trusted_proxies: Vec<IpNet>,
     /// The chatbot's model and limits (`ask_config`); `None` without `ASK_API_KEY`.
     pub ask: Option<AskConfig>,
 }
@@ -53,6 +57,10 @@ impl Config {
         if usage_token.as_ref().is_some_and(|t| t.len() < 32) {
             return Err("USAGE_TOKEN: shorter than 32 characters".into());
         }
+        let trusted_proxies = list("TRUSTED_PROXIES", "")
+            .into_iter()
+            .map(|entry| entry.parse().map_err(|e| format!("TRUSTED_PROXIES: {e}")))
+            .collect::<Result<Vec<_>, _>>()?;
         let database_path: PathBuf = var("DATABASE_PATH")
             .unwrap_or_else(|| "data/tractanda.db".into())
             .into();
@@ -78,6 +86,7 @@ impl Config {
             former_hosts: list("FORMER_HOSTS", ""),
             search_indexing: flag("SEARCH_INDEXING", false)?,
             search_index_communes: flag("SEARCH_INDEX_COMMUNES", false)?,
+            trusted_proxies,
             ask: ask_config()?,
         })
     }

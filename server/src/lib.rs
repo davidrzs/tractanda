@@ -41,6 +41,9 @@ pub struct AppState {
     pub usage: Option<Usage>,
     /// The public address, the indexing switch and the front end's HTML for the crawled pages.
     pub site: Site,
+    /// Proxy IP addresses or CIDRs whose `X-Forwarded-For` header is trusted in addition to
+    /// loopback (`TRUSTED_PROXIES`).
+    pub trusted_proxies: Vec<usage::IpNet>,
     /// The chatbot, when a model is configured (`ASK_API_KEY`).
     pub ask: Option<std::sync::Arc<ask::Ask>>,
 }

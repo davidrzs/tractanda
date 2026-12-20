@@ -25,7 +25,7 @@ use crate::AppState;
 use crate::ask::challenge::BITS;
 use crate::ask::run::{self, Event};
 use crate::ask::{self, Ask, Scope, Turn};
-use crate::usage::{bot_name, client_address};
+use crate::usage::{IpNet, bot_name, client_address};
 
 /// Characters a question may have.
 const MIN_CHARS: usize = 3;
@@ -77,8 +77,12 @@ fn user_agent(headers: &HeaderMap) -> &str {
         .unwrap_or("")
 }
 
-fn address(peer: Option<&ConnectInfo<std::net::SocketAddr>>, headers: &HeaderMap) -> String {
-    client_address(peer.map(|c| c.0), headers).unwrap_or_default()
+fn address(
+    trusted_proxies: &[IpNet],
+    peer: Option<&ConnectInfo<std::net::SocketAddr>>,
+    headers: &HeaderMap,
+) -> String {
+    client_address(peer.map(|c| c.0), headers, trusted_proxies).unwrap_or_default()
 }
 
 /// Whether `origin` (`scheme://host[:port]`) is this site, a former name of it, or a local
@@ -104,7 +108,7 @@ pub async fn challenge(State(state): State<AppState>, request: Request) -> Respo
             "automated clients cannot ask",
         );
     }
-    let address = address(request.extensions().get(), headers);
+    let address = address(&state.trusted_proxies, request.extensions().get(), headers);
     let mut response = Json(json!({
         "challenge": ask.challenges.issue(&address, ask::now()),
         "bits": BITS,
@@ -224,7 +228,11 @@ pub async fn ask(State(state): State<AppState>, request: Request) -> Response {
         None => None,
     };
     let commune_id = commune.as_ref().map(|c| c.bfs_id);
-    let address = address(parts.extensions.get(), &parts.headers);
+    let address = address(
+        &state.trusted_proxies,
+        parts.extensions.get(),
+        &parts.headers,
+    );
     if ask
         .challenges
         .accept(

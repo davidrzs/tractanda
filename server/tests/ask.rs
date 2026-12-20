@@ -103,6 +103,7 @@ async fn fixture(turns: Vec<MockTurn>, change: impl FnOnce(&mut Settings)) -> Fi
                 .with_token(Some(TOKEN)),
         ),
         site: Site::new(ORIGIN, false, false, &static_dir),
+        trusted_proxies: Vec::new(),
         ask: None,
     };
     let tools = mcp::chat_tools(state.clone()).await.unwrap();

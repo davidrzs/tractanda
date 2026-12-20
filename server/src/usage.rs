@@ -16,8 +16,9 @@
 //! `GET /api/usage` reports these counts to the operator: it needs the token in `USAGE_TOKEN`
 //! and is not part of the public API.
 
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::path::Path;
+use std::str::FromStr;
 use std::time::{Duration, Instant};
 
 use axum::Json;
@@ -526,11 +527,88 @@ fn classify(matched: Option<&str>, path: &str) -> Option<(&'static str, String)>
     }
 }
 
-/// The client's address: the peer, or behind a reverse proxy on this machine the address it
-/// forwards. Forwarded headers from anyone else are ignored.
-pub fn client_address(peer: Option<SocketAddr>, headers: &HeaderMap) -> Option<String> {
-    let peer = peer?;
-    if peer.ip().is_loopback()
+/// An IP address or CIDR range whose `X-Forwarded-For` header is trusted (`TRUSTED_PROXIES`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum IpNet {
+    V4 { network: u32, mask: u32 },
+    V6 { network: u128, mask: u128 },
+}
+
+impl IpNet {
+    pub fn contains(&self, ip: IpAddr) -> bool {
+        match (self, ip.to_canonical()) {
+            (Self::V4 { network, mask }, IpAddr::V4(v4)) => (u32::from(v4) & *mask) == *network,
+            (Self::V6 { network, mask }, IpAddr::V6(v6)) => (u128::from(v6) & *mask) == *network,
+            _ => false,
+        }
+    }
+}
+
+impl FromStr for IpNet {
+    type Err = String;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let s = s.trim();
+        let (addr_str, prefix_str) = match s.split_once('/') {
+            Some((a, p)) => (a, Some(p)),
+            None => (s, None),
+        };
+        let ip: IpAddr = addr_str
+            .parse()
+            .map_err(|e| format!("{s:?}: invalid IP address ({e})"))?;
+        match ip {
+            IpAddr::V4(v4) => {
+                let prefix = match prefix_str {
+                    None => 32u32,
+                    Some(p) => p
+                        .parse::<u32>()
+                        .ok()
+                        .filter(|&n| n <= 32)
+                        .ok_or_else(|| format!("{s:?}: invalid IPv4 prefix length"))?,
+                };
+                let mask = if prefix == 0 {
+                    0
+                } else {
+                    !0u32 << (32 - prefix)
+                };
+                Ok(Self::V4 {
+                    network: u32::from(v4) & mask,
+                    mask,
+                })
+            }
+            IpAddr::V6(v6) => {
+                let prefix = match prefix_str {
+                    None => 128u32,
+                    Some(p) => p
+                        .parse::<u32>()
+                        .ok()
+                        .filter(|&n| n <= 128)
+                        .ok_or_else(|| format!("{s:?}: invalid IPv6 prefix length"))?,
+                };
+                let mask = if prefix == 0 {
+                    0
+                } else {
+                    !0u128 << (128 - prefix)
+                };
+                Ok(Self::V6 {
+                    network: u128::from(v6) & mask,
+                    mask,
+                })
+            }
+        }
+    }
+}
+
+/// The client's address: the peer, or behind a reverse proxy on loopback or in `trusted_proxies`
+/// the address it forwards. Forwarded headers from anyone else are ignored.
+pub fn client_address(
+    peer: Option<SocketAddr>,
+    headers: &HeaderMap,
+    trusted_proxies: &[IpNet],
+) -> Option<String> {
+    let ip = peer?.ip().to_canonical();
+    let trusted = ip.is_loopback() || trusted_proxies.iter().any(|net| net.contains(ip));
+    if trusted
         && let Some(forwarded) = headers
             .get("x-forwarded-for")
             .and_then(|v| v.to_str().ok())
@@ -540,7 +618,7 @@ pub fn client_address(peer: Option<SocketAddr>, headers: &HeaderMap) -> Option<S
     {
         return Some(forwarded.to_string());
     }
-    Some(peer.ip().to_string())
+    Some(ip.to_string())
 }
 
 /// Middleware: count GET requests to API routes, the document redirect and front-end pages.
@@ -600,7 +678,7 @@ pub async fn count(State(state): State<AppState>, request: Request, next: Next) 
             .extensions()
             .get::<ConnectInfo<SocketAddr>>()
             .map(|c| c.0);
-        client_address(peer, headers).map(|address| (address, user_agent))
+        client_address(peer, headers, &state.trusted_proxies).map(|address| (address, user_agent))
     } else {
         None
     };
@@ -1034,13 +1112,56 @@ mod tests {
         let local = Some("127.0.0.1:5000".parse().unwrap());
         let remote = Some("192.0.2.1:5000".parse().unwrap());
         assert_eq!(
-            client_address(local, &headers).as_deref(),
+            client_address(local, &headers, &[]).as_deref(),
             Some("198.51.100.7")
         );
         assert_eq!(
-            client_address(remote, &headers).as_deref(),
+            client_address(remote, &headers, &[]).as_deref(),
             Some("192.0.2.1")
         );
+    }
+
+    #[test]
+    fn forwarded_addresses_are_trusted_from_configured_proxies() {
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "x-forwarded-for",
+            "203.0.113.9, 198.51.100.7".parse().unwrap(),
+        );
+        let proxies: Vec<IpNet> = vec![
+            "172.18.0.0/16".parse().unwrap(),
+            "10.0.0.5".parse().unwrap(),
+            "fd00::/8".parse().unwrap(),
+        ];
+        assert_eq!(
+            client_address(Some("172.18.0.2:4321".parse().unwrap()), &headers, &proxies).as_deref(),
+            Some("198.51.100.7")
+        );
+        // IPv4-mapped IPv6 peer matches IPv4 CIDR
+        assert_eq!(
+            client_address(
+                Some("[::ffff:172.18.0.2]:4321".parse().unwrap()),
+                &headers,
+                &proxies
+            )
+            .as_deref(),
+            Some("198.51.100.7")
+        );
+        assert_eq!(
+            client_address(Some("10.0.0.5:4321".parse().unwrap()), &headers, &proxies).as_deref(),
+            Some("198.51.100.7")
+        );
+        assert_eq!(
+            client_address(Some("[fd12::1]:4321".parse().unwrap()), &headers, &proxies).as_deref(),
+            Some("198.51.100.7")
+        );
+        assert_eq!(
+            client_address(Some("10.0.0.6:4321".parse().unwrap()), &headers, &proxies).as_deref(),
+            Some("10.0.0.6")
+        );
+        assert!("172.18.0.0/33".parse::<IpNet>().is_err());
+        assert!("fd00::/129".parse::<IpNet>().is_err());
+        assert!("not-an-ip".parse::<IpNet>().is_err());
     }
 
     #[test]

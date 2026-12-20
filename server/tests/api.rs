@@ -236,6 +236,7 @@ async fn build(with_usage: bool, indexing: bool, index_communes: bool, fulltext:
             &static_dir,
         )
         .with_former_hosts(&["old.example.test".to_string()]),
+        trusted_proxies: Vec::new(),
         ask: None,
     };
     let router = app(state, &static_dir, &["localhost".to_string()]);
@@ -2824,6 +2825,7 @@ INSERT INTO commune_briefs VALUES (
         fulltext: false,
         usage: None,
         site: Site::new("https://example.test", false, false, &static_dir),
+        trusted_proxies: Vec::new(),
         ask: None,
     };
     let router = app(state, &static_dir, &["localhost".to_string()]);

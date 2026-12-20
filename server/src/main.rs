@@ -66,6 +66,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         fulltext: fulltext.is_some(),
         usage,
         site,
+        trusted_proxies: config.trusted_proxies,
         ask: None,
     };
     if let Some(ask) = config.ask.clone() {

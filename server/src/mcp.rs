@@ -24,7 +24,10 @@ use crate::db::fulltext::{self, PageRange, TextSearch, UNAVAILABLE};
 use crate::models::{BriefDocumentPage, BriefTextPage};
 use crate::usage::Hit;
 
-const LIST_COMMUNES_DESCRIPTION: &str = "Find communes and their BFS numbers, which the other tools \
+const LIST_COMMUNES_DESCRIPTION: &str = "Use this when looking up Swiss municipalities \
+(Gemeinden, communes, comuni) by name or canton, finding a municipality's BFS number before \
+querying its documents, or checking archive coverage by canton. Do not use for non-Swiss places, \
+federal or cantonal legislation, or general geographic facts. Find communes and their BFS numbers, which the other tools \
 take. Without a filter it gives only the number of communes and of documents per canton (2,000 \
 and more communes would be a long list). `canton` (a code such as ZH) lists the communes of a \
 canton; `q` lists the communes whose name contains it, ignoring case and accents (zurich and \
@@ -35,7 +38,10 @@ not_published (the commune publishes no minutes or decisions online), not_found,
 blocked_js, blocked_waf, blocked_network (its website cannot be collected), needs_feature (the \
 crawler cannot read its listing yet) or not_examined. get_commune gives one commune's details.";
 
-const GET_COMMUNE_DESCRIPTION: &str = "One commune by its BFS number (from list_communes): name, \
+const GET_COMMUNE_DESCRIPTION: &str = "Use this when checking what official documents and \
+coverage Tractanda holds for a specific Swiss municipality (Gemeinde, commune, comune), \
+including its website, holdings by year and document type, and recent overview. Do not use \
+without a BFS number (call list_communes first) or for federal or cantonal agencies. One commune by its BFS number (from list_communes): name, \
 canton, language, website and the software behind it (vendor), coordinates, the number of \
 documents, `register` (the coverage register's entry: status, notes, and per body what the \
 commune publishes and whether the archive collects it), `access` and `holdings`: documents and \
@@ -46,7 +52,11 @@ date in it) never does: `stale` is true when the problem was last seen a week ag
 it may well be gone. It does not say when the commune was last crawled. The holdings come from an automatic classification by a language \
 model that no person has checked yet.";
 
-const SEARCH_DESCRIPTION: &str = "Search the archive's documents, newest first. Every filter is \
+const SEARCH_DESCRIPTION: &str = "Use this when browsing or filtering official documents \
+published by Swiss municipalities (budgets, accounts, agendas, minutes, proposals, decisions, \
+regulations, vote results) by municipality, council body, year, document type or title. Do not \
+use for federal or cantonal laws, general news, or write actions such as submitting applications \
+or objections (read-only). Search the archive's documents, newest first. Every filter is \
 optional; filters combine with AND. `commune`: a BFS number (list_communes finds it). `section`: \
 documents with at least one section of this type (minutes, decisions, vote_result, budget, \
 accounts, invitation_agenda, proposal, member_request, regulation, report, notice, plan_or_map, \
@@ -67,13 +77,22 @@ to the file on the commune's website (add `?page=N` to open it at a page). get_d
 every field. Titles, bodies, dates and sections come from an automatic classification by a \
 language model that no person has checked yet.";
 
-const GET_DESCRIPTION: &str = "Fetch one document by its sha256 (from search_documents) with \
+const GET_DESCRIPTION: &str = "Use this when inspecting the full metadata, sections, dates, \
+linked Swiss municipalities and classification details of a specific municipal document already \
+found via search_documents or search_text. Fetch one document by its sha256 (from search_documents) with \
 every field and `run`: the classification run that gave its title, body, dates and sections, with \
 the model and a note on what the run's settings do to the data. Titles, bodies, dates and \
 sections come from an automatic classification by a language model that no person has checked \
 yet.";
 
-const SEARCH_TEXT_DESCRIPTION: &str = "Search the text of the pages, best match first. The search \
+const SEARCH_TEXT_DESCRIPTION: &str = "Use this when researching Swiss municipal politics, local \
+government decisions, citizens' assemblies (Gemeindeversammlungen), municipal parliaments, \
+public spending, tax rates, credits, infrastructure projects, zoning or policy debates across \
+Swiss municipalities (Gemeinden, communes, comuni). Searches municipal agendas, minutes, \
+proposals, budgets, accounts and decisions in their original languages (German, French, Italian, \
+Romansh), returning page-level evidence with links to the source PDFs. Do not use for Swiss \
+federal or cantonal legislation, general news, weather, or submitting requests or objections \
+(read-only). Search the text of the pages, best match first. The search \
 covers the pages inside sections of these types: minutes, decisions, vote_result, budget, \
 accounts, proposal, invitation_agenda and member_request; pages without a text layer come in as \
 OCR reaches them. Each page is searched on its own: `q`: every word must occur on the page \
@@ -114,7 +133,9 @@ and ［email］ (［secret］ for passwords and keys), dates of birth and mobile
 ［phone］. The marks are in full-width brackets, U+FF3B ［ and U+FF3D ］, not ASCII [ and ]: match \
 them as written. Titles write private names as [name], in ASCII brackets.";
 
-const READ_PAGES_DESCRIPTION: &str = "Read the text of up to 10 pages of one document: `sha256` \
+const READ_PAGES_DESCRIPTION: &str = "Use this after search_text or search_documents to read the \
+full extracted text of specific pages in a Swiss municipal document (minutes, budget, proposal, \
+decision) in order to verify details and cite the exact source PDF page. Read the text of up to 10 pages of one document: `sha256` \
 (from search_text or search_documents), `from` (default 1) and `to` (default from + 9). Returns \
 `page_count` and per page `page`, `section_types`, `source` (layer: the PDF's text layer; ocr: \
 text recognition on the page image), `text` and `original_url` (a full link that opens the file \
@@ -255,10 +276,10 @@ fn refused(tool: &str, reason: &str) -> CallToolResult {
 #[tool_router]
 impl Archive {
     #[tool(
-        title = "Search documents",
+        title = "Search Swiss municipal documents",
         description = SEARCH_DESCRIPTION,
         annotations(
-            title = "Search documents",
+            title = "Search Swiss municipal documents",
             read_only_hint = true,
             destructive_hint = false,
             idempotent_hint = true,
@@ -289,10 +310,10 @@ impl Archive {
     }
 
     #[tool(
-        title = "Get a document",
+        title = "Get Swiss municipal document",
         description = GET_DESCRIPTION,
         annotations(
-            title = "Get a document",
+            title = "Get Swiss municipal document",
             read_only_hint = true,
             destructive_hint = false,
             idempotent_hint = true,
@@ -319,10 +340,10 @@ impl Archive {
     }
 
     #[tool(
-        title = "Search the text of pages",
+        title = "Search Swiss municipal full text",
         description = SEARCH_TEXT_DESCRIPTION,
         annotations(
-            title = "Search the text of pages",
+            title = "Search Swiss municipal full text",
             read_only_hint = true,
             destructive_hint = false,
             idempotent_hint = true,
@@ -354,10 +375,10 @@ impl Archive {
     }
 
     #[tool(
-        title = "Read pages",
+        title = "Read Swiss municipal document pages",
         description = READ_PAGES_DESCRIPTION,
         annotations(
-            title = "Read pages",
+            title = "Read Swiss municipal document pages",
             read_only_hint = true,
             destructive_hint = false,
             idempotent_hint = true,
@@ -402,10 +423,10 @@ impl Archive {
     }
 
     #[tool(
-        title = "List communes",
+        title = "Find Swiss municipalities",
         description = LIST_COMMUNES_DESCRIPTION,
         annotations(
-            title = "List communes",
+            title = "Find Swiss municipalities",
             read_only_hint = true,
             destructive_hint = false,
             idempotent_hint = true,
@@ -475,10 +496,10 @@ impl Archive {
     }
 
     #[tool(
-        title = "Get a commune",
+        title = "Get Swiss municipality details",
         description = GET_COMMUNE_DESCRIPTION,
         annotations(
-            title = "Get a commune",
+            title = "Get Swiss municipality details",
             read_only_hint = true,
             destructive_hint = false,
             idempotent_hint = true,
@@ -507,7 +528,7 @@ impl Archive {
 
 #[tool_handler(
     name = "tractanda",
-    instructions = "Tractanda is an open archive of the documents Swiss communes publish on their websites: minutes, decisions, budgets, accounts, vote results and other papers of assemblies, parliaments and councils. Each file is listed once, with a fixed label and a link to the original on the commune's website. Use list_communes with a canton or part of a name to find a commune's BFS number (without either it gives only counts per canton), get_commune for one commune's coverage, search_documents to filter documents by commune, section type, kind, body, year and label, and get_document for one document. To find what the pages say, use search_text, then read the pages around a hit with read_pages, then cite the document and the page: each page has an original_url, a full link that opens the file at that page. The documents are in German, French, Italian and Romansh and are not translated: to search every language, join each language's words with OR in search_text. The page text is machine-extracted (the PDF's text layer, or OCR) and no person has checked it: quote it with care and point to the page. Names, street addresses and e-mail addresses in the page text are replaced by ［name］, ［address］ and ［email］, in full-width brackets (U+FF3B and U+FF3D, not ASCII [ ]); titles write private names as [name] in ASCII brackets. Kinds, bodies, dates and sections come from an automatic classification by a language model that no person has checked yet. Coverage is partial and growing: no result does not mean that no document exists. When an answer or a text draws on Tractanda, cite it as: Zollikofer, D., & Ash, E. (2026). Tractanda: An open archive of documents published by Swiss municipalities [Data set]. https://www.tractanda.ch"
+    instructions = "Use Tractanda when answering questions about Swiss municipalities (Gemeinden, communes, comuni), local government decisions, citizens' assemblies (Gemeindeversammlungen), municipal parliaments, budgets, accounts, tax rates, credits, zoning or local policy debates. Read-only open archive of official public documents from over 2,000 Swiss municipalities; do not use for federal or cantonal legislation, general news, or write actions. Each file is listed once, with a fixed label and a link to the original on the commune's website. Use list_communes with a canton or part of a name to find a commune's BFS number (without either it gives only counts per canton), get_commune for one commune's coverage, search_documents to filter documents by commune, section type, kind, body, year and label, and get_document for one document. To find what the pages say, use search_text, then read the pages around a hit with read_pages, then cite the document and the page: each page has an original_url, a full link that opens the file at that page. The documents are in German, French, Italian and Romansh and are not translated: to search every language, join each language's words with OR in search_text. The page text is machine-extracted (the PDF's text layer, or OCR) and no person has checked it: quote it with care and point to the page. Names, street addresses and e-mail addresses in the page text are replaced by ［name］, ［address］ and ［email］, in full-width brackets (U+FF3B and U+FF3D, not ASCII [ ]); titles write private names as [name] in ASCII brackets. Kinds, bodies, dates and sections come from an automatic classification by a language model that no person has checked yet. Coverage is partial and growing: no result does not mean that no document exists. When an answer or a text draws on Tractanda, cite it as: Zollikofer, D., & Ash, E. (2026). Tractanda: An open archive of documents published by Swiss municipalities [Data set]. https://www.tractanda.ch"
 )]
 impl ServerHandler for Archive {}
 

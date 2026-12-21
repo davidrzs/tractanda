@@ -176,8 +176,7 @@ export const terms: Record<
   en: {
     title: 'Terms of use',
     updated: 'As of 21 December 2026',
-    intro:
-      'These terms apply to the Tractanda website, the public JSON API and the MCP server.',
+    intro: 'These terms apply to the Tractanda website, the public JSON API and the MCP server.',
     sections: [
       {
         title: 'Operator and purpose',

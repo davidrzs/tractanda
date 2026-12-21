@@ -59,8 +59,10 @@
 1. The smallest design that does the job: no framework, layer or option without a present use.
 2. Python: logging through the standard `logging` module, configured once at the CLI entry point; no
    `print` in library code. Rust: `tracing`.
-3. Every change keeps `make test` and `make lint` green, and `cargo test`, `cargo clippy` and
-   `npm run check` for the server and the front end. Behaviour changes get a test.
+3. Every change keeps `make test` and `make lint` green, plus `cargo fmt --check`,
+   `cargo clippy --all-targets -- -D warnings` and `cargo test` for the server, and
+   `npm run check`, `npm run format:check` and `npm run build` for the front end. Behaviour
+   changes get a test.
 4. Tests never touch the network: a guard fails any non-loopback connection.
 5. Commands go through the `tractanda` CLI, which configures logging; modules have no
    `__main__` of their own. `scripts/` holds tools that are run by hand.

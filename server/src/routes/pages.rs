@@ -9,7 +9,7 @@ use serde_json::json;
 use crate::AppState;
 use crate::db::pages;
 use crate::error::ApiError;
-use crate::site::{CITATION, Lang, Page, canton_name, canton_path, date, escape};
+use crate::site::{CITATION, Lang, Page, canton_name, canton_path, date, escape, localized_path};
 
 const SOURCE: &str = "https://github.com/davidrzs/tractanda";
 const DATASET: &str = "https://huggingface.co/datasets/davidrzs/tractanda";
@@ -42,9 +42,16 @@ pub async fn robots(State(state): State<AppState>) -> Response {
 /// commune and canton with documents once their pages may be indexed. One file holds at most
 /// 50,000 addresses; past that the sitemap needs an index.
 pub async fn sitemap(State(state): State<AppState>) -> Result<Response, ApiError> {
-    let mut paths: Vec<String> = ["", "/ueber-uns", "/datenschutz", "/api", "/lizenzen"]
-        .map(String::from)
-        .to_vec();
+    let mut paths: Vec<String> = [
+        "",
+        "/ueber-uns",
+        "/datenschutz",
+        "/terms",
+        "/api",
+        "/lizenzen",
+    ]
+    .map(String::from)
+    .to_vec();
     if state.site.index_communes {
         let communes = pages::sitemap(&state.db).await?;
         paths.extend(communes.iter().map(|id| format!("/gemeinden/{id}")));
@@ -212,8 +219,9 @@ pub async fn home(state: AppState, lang: Lang) -> Result<Response, ApiError> {
         ));
     }
     facts.push_str(&format!(
-        "</ul><p><a href=\"/{}/ueber-uns\">{}</a> · <a href=\"/llms.txt\">llms.txt</a></p>",
+        "</ul><p><a href=\"/{}{}\">{}</a> · <a href=\"/llms.txt\">llms.txt</a></p>",
         lang.code(),
+        localized_path(lang, "/ueber-uns"),
         escape(w.about)
     ));
     let lab = json!({
@@ -710,6 +718,31 @@ pub async fn privacy(state: AppState, lang: Lang) -> Response {
             "<h1>{}</h1><p>{}</p><p><a href=\"mailto:zdavid@ethz.ch\">zdavid@ethz.ch</a></p>",
             escape(w.privacy),
             escape(w.privacy_text)
+        ),
+        noindex: false,
+    };
+    html(&state, StatusCode::OK, &page).await
+}
+
+pub async fn terms(state: AppState, lang: Lang) -> Response {
+    let w = lang.words();
+    let page = Page {
+        lang,
+        path: "/terms".to_string(),
+        title: format!("{} — Tractanda", w.terms),
+        description: w.terms_text.to_string(),
+        json_ld: None,
+        facts: format!(
+            "<h1>{}</h1><p>{}</p><p><a href=\"/{}{}\">{}</a> · \
+             <a href=\"/{}{}\">{}</a> · <a href=\"mailto:zdavid@ethz.ch\">zdavid@ethz.ch</a></p>",
+            escape(w.terms),
+            escape(w.terms_text),
+            lang.code(),
+            localized_path(lang, "/datenschutz"),
+            escape(w.privacy),
+            lang.code(),
+            localized_path(lang, "/lizenzen"),
+            escape(w.licences),
         ),
         noindex: false,
     };

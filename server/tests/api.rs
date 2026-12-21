@@ -1767,6 +1767,13 @@ async fn start_about_privacy_and_search_pages() {
     for (uri, heading) in [
         ("/fr/api", "<h1>API et serveur MCP</h1>"),
         ("/it/lizenzen", "<h1>Licenze e ringraziamenti</h1>"),
+        ("/en/licences", "<h1>Licences and thanks</h1>"),
+        ("/en/privacy", "<h1>Privacy</h1>"),
+        ("/en/about", "<h1>About Tractanda</h1>"),
+        ("/en/terms", "<h1>Terms of use</h1>"),
+        ("/de/nutzungsbedingungen", "<h1>Nutzungsbedingungen</h1>"),
+        ("/fr/conditions", "<h1>Conditions d’utilisation</h1>"),
+        ("/it/condizioni", "<h1>Condizioni d’uso</h1>"),
     ] {
         let (status, _, html) = page(&f.router, uri).await;
         assert_eq!(status, StatusCode::OK, "{uri}");
@@ -1775,6 +1782,19 @@ async fn start_about_privacy_and_search_pages() {
             "<link rel=\"canonical\" href=\"https://example.test{uri}\">"
         )));
         assert!(!html.contains("<meta name=\"robots\""), "{uri}");
+    }
+    for (old, target) in [
+        ("/en/lizenzen", "/en/licences"),
+        ("/en/licenses", "/en/licences"),
+        ("/en/datenschutz", "/en/privacy"),
+        ("/en/ueber-uns", "/en/about"),
+        ("/terms", "/en/terms"),
+        ("/nutzungsbedingungen", "/de/nutzungsbedingungen"),
+    ] {
+        let request = Request::get(old).body(Body::empty()).unwrap();
+        let (status, headers, _) = send(&f.router, request).await;
+        assert_eq!(status, StatusCode::PERMANENT_REDIRECT, "{old}");
+        assert_eq!(headers[header::LOCATION], target, "{old}");
     }
     assert!(
         page(&f.router, "/it/api")
@@ -1839,6 +1859,13 @@ async fn robots_sitemap_and_llms_txt() {
     assert!(xml.contains("<loc>https://example.test/it/datenschutz</loc>"));
     assert!(xml.contains("<loc>https://example.test/de/api</loc>"));
     assert!(xml.contains("<loc>https://example.test/fr/lizenzen</loc>"));
+    assert!(xml.contains("<loc>https://example.test/en/licences</loc>"));
+    assert!(xml.contains("<loc>https://example.test/en/privacy</loc>"));
+    assert!(xml.contains("<loc>https://example.test/en/about</loc>"));
+    assert!(xml.contains("<loc>https://example.test/en/terms</loc>"));
+    assert!(xml.contains("<loc>https://example.test/de/nutzungsbedingungen</loc>"));
+    assert!(xml.contains("<loc>https://example.test/fr/conditions</loc>"));
+    assert!(xml.contains("<loc>https://example.test/it/condizioni</loc>"));
     let (status, headers, llms) = page(&f.router, "/llms.txt").await;
     assert_eq!(status, StatusCode::OK);
     assert!(

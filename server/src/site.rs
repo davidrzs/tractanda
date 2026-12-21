@@ -94,6 +94,8 @@ pub struct Words {
     pub about_text: &'static str,
     pub privacy: &'static str,
     pub privacy_text: &'static str,
+    pub terms: &'static str,
+    pub terms_text: &'static str,
     pub search: &'static str,
     /// The start page's heading over the cantons and the canton page's over its communes.
     pub cantons: &'static str,
@@ -135,6 +137,10 @@ const DE: Words = Words {
     privacy_text: "Keine Cookies, nichts von Dritten; die Nutzungsstatistik zählt Aufrufe ohne \
                    IP-Adressen und Suchbegriffe. Das Archiv nennt keine Privatpersonen: Dokumente \
                    tragen feste Bezeichnungen, Einbürgerungsunterlagen werden nicht aufgeführt.",
+    terms: "Nutzungsbedingungen",
+    terms_text: "Nutzungsbedingungen für die Website, die JSON-API und den MCP-Server von \
+                 Tractanda: offenes, nicht-kommerzielles Forschungsarchiv ohne Gewähr; massgeblich \
+                 ist immer das Originaldokument der Gemeinde.",
     search: "Suche",
     cantons: "Kantone",
     communes: "Gemeinden",
@@ -179,6 +185,10 @@ const FR: Words = Words {
                    adresses IP ni termes de recherche. L’archive ne nomme aucune personne privée : \
                    les documents portent des intitulés fixes et les documents de naturalisation ne \
                    sont pas répertoriés.",
+    terms: "Conditions d’utilisation",
+    terms_text: "Conditions d’utilisation du site, de l’API JSON et du serveur MCP de Tractanda : \
+                 archive de recherche ouverte et non commerciale, sans garantie ; seul le document \
+                 original de la commune fait foi.",
     search: "Recherche",
     cantons: "Cantons",
     communes: "Communes",
@@ -224,6 +234,10 @@ const IT: Words = Words {
                    indirizzi IP né termini di ricerca. L’archivio non nomina persone private: i \
                    documenti portano denominazioni fisse e i documenti di naturalizzazione non \
                    sono elencati.",
+    terms: "Condizioni d’uso",
+    terms_text: "Condizioni d’uso del sito, dell’API JSON e del server MCP di Tractanda: archivio \
+                 di ricerca aperto e non commerciale, senza garanzia; fa sempre stato il documento \
+                 originale del comune.",
     search: "Ricerca",
     cantons: "Cantoni",
     communes: "Comuni",
@@ -265,6 +279,10 @@ const EN: Words = Words {
     privacy_text: "No cookies, nothing from third parties; the usage statistics count visits \
                    without IP addresses or search terms. The archive names no private persons: \
                    documents carry fixed designations, and naturalisation records are not listed.",
+    terms: "Terms of use",
+    terms_text: "Terms of use for the Tractanda website, JSON API and MCP server: free, \
+                 non-commercial open-science archive provided as is; the original municipal \
+                 document is always authoritative.",
     search: "Search",
     cantons: "Cantons",
     communes: "Municipalities",
@@ -321,6 +339,20 @@ pub fn canton_name(code: &str, lang: Lang) -> Option<&'static str> {
         .iter()
         .find(|(c, _)| c.eq_ignore_ascii_case(code))
         .map(|(_, names)| names[i])
+}
+
+/// The path of a page in `lang`, mapping canonical route slugs to their localized URL path.
+pub fn localized_path(lang: Lang, path: &str) -> &str {
+    match (path, lang) {
+        ("/ueber-uns", Lang::En) => "/about",
+        ("/datenschutz", Lang::En) => "/privacy",
+        ("/lizenzen", Lang::En) => "/licences",
+        ("/terms", Lang::De) => "/nutzungsbedingungen",
+        ("/terms", Lang::Fr) => "/conditions",
+        ("/terms", Lang::It) => "/condizioni",
+        ("/terms", Lang::En) => "/terms",
+        _ => path,
+    }
 }
 
 /// The path of a canton's page after the language: `/kantone/zh`.
@@ -393,7 +425,12 @@ impl Site {
     }
 
     pub fn url(&self, lang: Lang, path: &str) -> String {
-        format!("{}/{}{}", self.public_url, lang.code(), path)
+        format!(
+            "{}/{}{}",
+            self.public_url,
+            lang.code(),
+            localized_path(lang, path)
+        )
     }
 
     /// `shell` with the page's head tags and fact sheet.
@@ -538,18 +575,39 @@ fn host_of(url: &str) -> String {
 /// A page's path without a language, as old links name them (`/gemeinden/261`): the same page in
 /// German. None for any other path: the start page (`root` chooses its language), the API, files.
 pub fn in_german(path: &str) -> Option<String> {
-    let page = ["/ueber-uns", "/datenschutz", "/suche", "/api", "/lizenzen"].contains(&path)
+    let page = [
+        "/ueber-uns",
+        "/datenschutz",
+        "/nutzungsbedingungen",
+        "/suche",
+        "/api",
+        "/lizenzen",
+    ]
+    .contains(&path)
         || ["/gemeinden/", "/kantone/"]
             .iter()
             .any(|p| path.starts_with(p));
     page.then(|| format!("/de{path}"))
 }
 
+/// Canonical path redirect for language-less URLs and legacy `/en/` German-slug URLs.
+pub fn canonical_redirect(path: &str) -> Option<String> {
+    match path {
+        "/en/ueber-uns" | "/about" => Some("/en/about".into()),
+        "/en/datenschutz" | "/privacy" => Some("/en/privacy".into()),
+        "/en/lizenzen" | "/en/licenses" | "/licences" | "/licenses" => Some("/en/licences".into()),
+        "/en/nutzungsbedingungen" | "/terms" => Some("/en/terms".into()),
+        "/conditions" => Some("/fr/conditions".into()),
+        "/condizioni" => Some("/it/condizioni".into()),
+        _ => in_german(path),
+    }
+}
+
 /// Middleware: one permanent redirect (308, so the method stays) to the address a page has now. A
 /// request to a former name of the site goes to the same path under `public_url`, and a page path
-/// without a language to the German page, both at once when both apply. A request to a former
-/// name is counted under that name, so the usage statistics show how many still arrive through
-/// old links.
+/// without a language (or an old English German-slug path) goes to its canonical path, both at
+/// once when both apply. A request to a former name is counted under that name, so the usage
+/// statistics show how many still arrive through old links.
 pub async fn redirects(State(state): State<AppState>, request: Request, next: Next) -> Response {
     let host = request
         .headers()
@@ -558,11 +616,11 @@ pub async fn redirects(State(state): State<AppState>, request: Request, next: Ne
         .or_else(|| request.uri().host())
         .map(|h| h.split(':').next().unwrap_or(h).to_ascii_lowercase());
     let former = host.filter(|h| state.site.former_hosts.iter().any(|f| f == h));
-    let german = in_german(request.uri().path());
-    if former.is_none() && german.is_none() {
+    let redirected = canonical_redirect(request.uri().path());
+    if former.is_none() && redirected.is_none() {
         return next.run(request).await;
     }
-    let path = german.as_deref().unwrap_or(request.uri().path());
+    let path = redirected.as_deref().unwrap_or(request.uri().path());
     let query = request
         .uri()
         .query()
@@ -618,6 +676,23 @@ mod tests {
         assert_eq!(in_german("/kantone/zh").as_deref(), Some("/de/kantone/zh"));
         assert_eq!(in_german("/ueber-uns").as_deref(), Some("/de/ueber-uns"));
         assert_eq!(in_german("/api").as_deref(), Some("/de/api"));
+        assert_eq!(
+            canonical_redirect("/en/lizenzen").as_deref(),
+            Some("/en/licences")
+        );
+        assert_eq!(
+            canonical_redirect("/en/datenschutz").as_deref(),
+            Some("/en/privacy")
+        );
+        assert_eq!(
+            canonical_redirect("/en/ueber-uns").as_deref(),
+            Some("/en/about")
+        );
+        assert_eq!(canonical_redirect("/terms").as_deref(), Some("/en/terms"));
+        assert_eq!(
+            canonical_redirect("/nutzungsbedingungen").as_deref(),
+            Some("/de/nutzungsbedingungen")
+        );
         for other in [
             "/",
             "/de/gemeinden/261",

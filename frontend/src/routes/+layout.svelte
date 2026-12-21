@@ -3,6 +3,7 @@
   import '../app.css';
   import { about } from '$lib/about';
   import { privacy } from '$lib/privacy';
+  import { terms } from '$lib/terms';
   import ReportProblem from '$lib/ReportProblem.svelte';
   import Team from '$lib/Team.svelte';
   import Brand from '$lib/components/Brand.svelte';
@@ -10,7 +11,7 @@
   import { onMount } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import { startVisit, viewed } from '$lib/beacon';
-  import { copy, href, type Lang } from '$lib/i18n';
+  import { canonicalPath, copy, href, type Lang } from '$lib/i18n';
   import { release } from '$lib/release';
   import { CITE } from '$lib/cite';
   let { children } = $props();
@@ -39,9 +40,7 @@
     en: 'Licences and thanks'
   };
   function switchTo(next: Lang) {
-    return (
-      href(page.url.pathname.replace(/^\/(de|fr|it|en)(?=\/|$)/, '') || '/', next) + page.url.search
-    );
+    return href(canonicalPath(page.url.pathname), next) + page.url.search;
   }
   let path = $derived(page.url.pathname);
   let nav = $derived([
@@ -146,6 +145,9 @@
       </li>
       <li>
         <a class="hover:text-foreground" href={href('/datenschutz', lang)}>{privacy[lang].title}</a>
+      </li>
+      <li>
+        <a class="hover:text-foreground" href={href('/terms', lang)}>{terms[lang].title}</a>
       </li>
       <li><a class="hover:text-foreground" href={href('/lizenzen', lang)}>{licences[lang]}</a></li>
       <li><ReportProblem {lang} /></li>

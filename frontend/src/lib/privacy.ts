@@ -31,7 +31,7 @@ export const privacy: Record<
       {
         title: 'API und MCP-Server',
         paragraphs: [
-          'Anfragen an die API und an den MCP-Server werden wie Seitenaufrufe nur gezählt, pro Tag und Abfrage; Suchbegriffe werden nicht gespeichert, nur ob eine Suche Treffer hatte.',
+          'Anfragen an die API und an den MCP-Server werden wie Seitenaufrufe nur gezählt, pro Tag und Abfrage; Suchbegriffe werden nicht gespeichert, nur ob eine Suche Treffer hatte. Diese Zählungen werden nicht an Dritte weitergegeben; der Server wird an der ETH Zürich in der Schweiz betrieben.',
           'Wer Tractanda über einen KI-Assistenten wie Claude oder ChatGPT nutzt, gibt seine Fragen dort ein. Für diese Eingaben gilt die Datenschutzerklärung des jeweiligen Anbieters; Tractanda erhält nur die Abfrage, die der Assistent an den MCP-Server schickt.'
         ]
       },
@@ -90,7 +90,7 @@ export const privacy: Record<
       {
         title: 'API et serveur MCP',
         paragraphs: [
-          'Comme les pages, les requêtes à l’API et au serveur MCP sont seulement comptées, par jour et par requête ; les termes de recherche ne sont pas enregistrés, seulement le fait qu’une recherche a donné des résultats.',
+          'Comme les pages, les requêtes à l’API et au serveur MCP sont seulement comptées, par jour et par requête ; les termes de recherche ne sont pas enregistrés, seulement le fait qu’une recherche a donné des résultats. Ces décomptes ne sont jamais transmis à des tiers ; le serveur est hébergé à l’ETH Zurich en Suisse.',
           'Qui utilise Tractanda à travers un assistant IA comme Claude ou ChatGPT y saisit ses questions. La déclaration de protection des données du fournisseur concerné s’applique à ces saisies ; Tractanda ne reçoit que la requête que l’assistant envoie au serveur MCP.'
         ]
       },
@@ -149,7 +149,7 @@ export const privacy: Record<
       {
         title: 'API e server MCP',
         paragraphs: [
-          'Come le pagine, le richieste all’API e al server MCP vengono solo contate, per giorno e per richiesta; i termini di ricerca non vengono registrati, solo se una ricerca ha dato risultati.',
+          'Come le pagine, le richieste all’API e al server MCP vengono solo contate, per giorno e per richiesta; i termini di ricerca non vengono registrati, solo se una ricerca ha dato risultati. Questi conteggi non vengono trasmessi a terzi; il server è ospitato presso il Politecnico federale di Zurigo (ETH) in Svizzera.',
           'Chi usa Tractanda tramite un assistente IA come Claude o ChatGPT inserisce lì le sue domande. A questi dati si applica l’informativa sulla privacy del rispettivo fornitore; Tractanda riceve solo la richiesta che l’assistente invia al server MCP.'
         ]
       },
@@ -208,7 +208,7 @@ export const privacy: Record<
       {
         title: 'API and MCP server',
         paragraphs: [
-          'Like page requests, requests to the API and to the MCP server are only counted, per day and query; search terms are not stored, only whether a search returned results.',
+          'Like page requests, requests to the API and to the MCP server are only counted, per day and query; search terms are not stored, only whether a search returned results. These counts are never passed on to third parties; the server is hosted at ETH Zurich in Switzerland.',
           'Anyone who uses Tractanda through an AI assistant such as Claude or ChatGPT enters their questions there. These entries are subject to the privacy policy of the provider concerned; Tractanda receives only the query that the assistant sends to the MCP server.'
         ]
       },

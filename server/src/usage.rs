@@ -493,10 +493,11 @@ pub fn page_template(path: &str) -> Option<&'static str> {
     match rest {
         "" | "/" => Some("/"),
         "/suche" => Some("/suche"),
-        "/ueber-uns" => Some("/ueber-uns"),
-        "/datenschutz" => Some("/datenschutz"),
+        "/ueber-uns" | "/about" => Some("/ueber-uns"),
+        "/datenschutz" | "/privacy" => Some("/datenschutz"),
+        "/terms" | "/nutzungsbedingungen" | "/conditions" | "/condizioni" => Some("/terms"),
         "/api" => Some("/api"),
-        "/lizenzen" => Some("/lizenzen"),
+        "/lizenzen" | "/licences" => Some("/lizenzen"),
         _ => {
             if let Some(id) = rest.strip_prefix("/gemeinden/") {
                 (!id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()))
@@ -747,11 +748,12 @@ pub struct Step {
 /// `view` a page, `search` (a search submitted, or its next page of results), `open` an original,
 /// `hide` the tab (the visit's end, or a pause).
 const STEP_KINDS: [&str; 4] = ["view", "search", "open", "hide"];
-const STEP_PAGES: [&str; 10] = [
+const STEP_PAGES: [&str; 11] = [
     "/",
     "/suche",
     "/ueber-uns",
     "/datenschutz",
+    "/terms",
     "/api",
     "/lizenzen",
     "/gemeinden/{id}",
@@ -1096,6 +1098,13 @@ mod tests {
         assert_eq!(page_template("/en"), Some("/"));
         assert_eq!(page_template("/en/gemeinden/261"), Some("/gemeinden/{id}"));
         assert_eq!(page_template("/en/lizenzen"), Some("/lizenzen"));
+        assert_eq!(page_template("/en/licences"), Some("/lizenzen"));
+        assert_eq!(page_template("/en/privacy"), Some("/datenschutz"));
+        assert_eq!(page_template("/en/about"), Some("/ueber-uns"));
+        assert_eq!(page_template("/en/terms"), Some("/terms"));
+        assert_eq!(page_template("/de/nutzungsbedingungen"), Some("/terms"));
+        assert_eq!(page_template("/fr/conditions"), Some("/terms"));
+        assert_eq!(page_template("/it/condizioni"), Some("/terms"));
         assert_eq!(page_template("/fr/api"), Some("/api"));
         assert_eq!(page_template("/it/kantone/ti"), Some("/kantone/{code}"));
         assert_eq!(page_template("/de/kantone/ZH"), None);

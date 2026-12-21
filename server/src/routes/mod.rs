@@ -15,7 +15,7 @@ use axum::routing::{get, post};
 
 use crate::AppState;
 use crate::error::ApiError;
-use crate::site::Lang;
+use crate::site::{Lang, localized_path};
 
 pub fn router() -> Router<AppState> {
     let mut router = Router::new()
@@ -87,12 +87,16 @@ pub fn router() -> Router<AppState> {
                 }),
             )
             .route(
-                &format!("{base}/ueber-uns"),
+                &format!("{base}{}", localized_path(lang, "/ueber-uns")),
                 get(move |State(s): State<AppState>| pages::about(s, lang)),
             )
             .route(
-                &format!("{base}/datenschutz"),
+                &format!("{base}{}", localized_path(lang, "/datenschutz")),
                 get(move |State(s): State<AppState>| pages::privacy(s, lang)),
+            )
+            .route(
+                &format!("{base}{}", localized_path(lang, "/terms")),
+                get(move |State(s): State<AppState>| pages::terms(s, lang)),
             )
             .route(
                 &format!("{base}/suche"),
@@ -103,7 +107,7 @@ pub fn router() -> Router<AppState> {
                 get(move |State(s): State<AppState>| pages::api(s, lang)),
             )
             .route(
-                &format!("{base}/lizenzen"),
+                &format!("{base}{}", localized_path(lang, "/lizenzen")),
                 get(move |State(s): State<AppState>| pages::licences(s, lang)),
             )
             .route(

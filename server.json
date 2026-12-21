@@ -1,9 +1,18 @@
 {
-  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.davidrzs/tractanda",
   "title": "Tractanda",
-  "description": "Documents of Swiss communes (minutes, agendas, proposals, budgets), searchable in full text, with links to the source PDFs.",
+  "description": "Full-text search of minutes, agendas, budgets and decisions from 2,000+ Swiss municipalities.",
   "websiteUrl": "https://www.tractanda.ch",
+  "icons": [
+    {
+      "src": "https://www.tractanda.ch/icon-512.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ]
+    }
+  ],
   "repository": {
     "url": "https://github.com/davidrzs/tractanda",
     "source": "github"

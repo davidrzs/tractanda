@@ -1,6 +1,28 @@
 import type { BodyKind, Family, Language, SectionType } from './types';
 export type Lang = 'de' | 'fr' | 'it' | 'en';
-export const href = (path: string, lang: Lang) => `/${lang}${path === '/' ? '' : path}`;
+const LOCAL_SLUGS: Record<string, Partial<Record<Lang, string>>> = {
+  '/ueber-uns': { en: '/about' },
+  '/datenschutz': { en: '/privacy' },
+  '/lizenzen': { en: '/licences' },
+  '/terms': { de: '/nutzungsbedingungen', fr: '/conditions', it: '/condizioni', en: '/terms' }
+};
+const CANONICAL_SLUGS: Record<string, string> = {
+  '/about': '/ueber-uns',
+  '/privacy': '/datenschutz',
+  '/licences': '/lizenzen',
+  '/nutzungsbedingungen': '/terms',
+  '/conditions': '/terms',
+  '/condizioni': '/terms'
+};
+export const canonicalPath = (pathname: string) => {
+  const rest = pathname.replace(/^\/(de|fr|it|en)(?=\/|$)/, '') || '/';
+  return CANONICAL_SLUGS[rest] ?? rest;
+};
+export const href = (path: string, lang: Lang) => {
+  const canonical = CANONICAL_SLUGS[path] ?? path;
+  const local = LOCAL_SLUGS[canonical]?.[lang] ?? canonical;
+  return `/${lang}${local === '/' ? '' : local}`;
+};
 export const fmt = (n: number, lang: Lang) => new Intl.NumberFormat(`${lang}-CH`).format(n);
 export const when = (value: string | null, lang: Lang) =>
   value

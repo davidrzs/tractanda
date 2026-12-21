@@ -5,6 +5,7 @@
 // commune, a search's kind, number of results and the names of its filters, never its words or a
 // document. Nothing is sent from a browser that asks not to be tracked.
 import { FILTERS, PAGE_SIZE, type Filters } from './documents';
+import { canonicalPath } from './i18n';
 
 type Fields = Record<string, string | number | string[] | undefined>;
 type PageState = {
@@ -51,7 +52,7 @@ function send(kind: string, fields: Fields = {}) {
 export function template(routeId: string | null) {
   if (!routeId) return undefined;
   const path = routeId.replace(/^\/\[\[lang=language\]\]/, '').replace(/\[(\w+)\]/g, '{$1}');
-  return path || '/';
+  return canonicalPath(path || '/');
 }
 
 // Where the visitor is: the page, and its commune or canton.

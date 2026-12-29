@@ -9,7 +9,7 @@ export const privacy: Record<
 > = {
   de: {
     title: 'Datenschutz',
-    updated: 'Stand: 8. Dezember 2026',
+    updated: 'Stand: 28. Dezember 2026',
     intro:
       'Diese Seite erklärt, welche Daten Tractanda beim Besuch der Website, bei der Nutzung der API und des MCP-Servers verarbeitet, und wie mit Personen umgegangen wird, die in den Dokumenten der Gemeinden vorkommen.',
     sections: [
@@ -38,7 +38,7 @@ export const privacy: Record<
       {
         title: 'Antworten über den Suchergebnissen (Beta)',
         paragraphs: [
-          'Wer im Suchfeld sucht oder fragt, erhält über der Trefferliste eine Antwort, die ein Sprachmodell aus den Dokumenten des Archivs schreibt. Dafür schickt unser Server die Eingabe an den Anbieter des Modells, derzeit Anthropic in den USA (Modell Claude Haiku). Der Anbieter erhält die Eingabe und die Ergebnisse der Suche im Archiv, nicht Ihre IP-Adresse. Für die Verarbeitung dort gelten seine Bedingungen.',
+          'Wer im Suchfeld sucht oder fragt, erhält über der Trefferliste eine Antwort, die ein Sprachmodell aus den Dokumenten des Archivs schreibt. Dafür schickt unser Server die Eingabe an den Anbieter des Modells, derzeit OpenAI in den USA (Modell GPT-6 Luna, ohne Speicherung beim Anbieter). Der Anbieter erhält die Eingabe und die Ergebnisse der Suche im Archiv, nicht Ihre IP-Adresse. Für die Verarbeitung dort gelten seine Bedingungen.',
           'Wir protokollieren die Eingabe, die Antwort und die Suchschritte 90 Tage lang, um die Antworten zu verbessern, zusammen mit Datum, Uhrzeit, Sprache, Rechenaufwand und Kosten. IP-Adresse, Browserkennung oder ein Wert, mit dem sich zwei Eingaben derselben Person zuordnen liessen, speichern wir nicht. Nach 90 Tagen werden die Einträge gelöscht; dauerhaft bleibt nur die Zahl der Fragen pro Tag. Bitte geben Sie keine Namen von Privatpersonen oder andere persönliche Angaben ein.',
           'Gegen Missbrauch begrenzt der Server die Zahl der Antworten pro Tag. Dazu zählt er sie im Arbeitsspeicher unter einem Prüfwert von IP-Adresse und Browserkennung, gebildet mit einem täglich wechselnden Schlüssel; diese Zählung wird nirgends gespeichert und gilt auch für Browser, die «Do Not Track» senden. Vor jeder Antwort löst Ihr Browser eine kleine Rechenaufgabe, die etwa eine Sekunde dauert; sie hält automatisierte Abfragen fern.'
         ]
@@ -68,7 +68,7 @@ export const privacy: Record<
   },
   fr: {
     title: 'Protection des données',
-    updated: 'État au 8 décembre 2026',
+    updated: 'État au 28 décembre 2026',
     intro:
       'Cette page explique quelles données Tractanda traite lors de la visite du site, de l’utilisation de l’API et du serveur MCP, et comment sont traitées les personnes mentionnées dans les documents des communes.',
     sections: [
@@ -97,7 +97,7 @@ export const privacy: Record<
       {
         title: 'Réponses au-dessus des résultats (bêta)',
         paragraphs: [
-          'Une recherche ou une question saisie dans le champ de recherche reçoit, au-dessus de la liste des résultats, une réponse rédigée par un modèle de langage à partir des documents des archives. Pour cela, notre serveur envoie la saisie au fournisseur du modèle, actuellement Anthropic aux États-Unis (modèle Claude Haiku). Il reçoit la saisie et les résultats de la recherche dans les archives, mais pas votre adresse IP. Ses propres conditions s’appliquent au traitement chez lui.',
+          'Une recherche ou une question saisie dans le champ de recherche reçoit, au-dessus de la liste des résultats, une réponse rédigée par un modèle de langage à partir des documents des archives. Pour cela, notre serveur envoie la saisie au fournisseur du modèle, actuellement OpenAI aux États-Unis (modèle GPT-6 Luna, sans enregistrement chez le fournisseur). Il reçoit la saisie et les résultats de la recherche dans les archives, mais pas votre adresse IP. Ses propres conditions s’appliquent au traitement chez lui.',
           'Nous journalisons la saisie, la réponse et les étapes de recherche pendant 90 jours afin d’améliorer les réponses, avec la date, l’heure, la langue, le volume de calcul et le coût. Nous n’enregistrons ni l’adresse IP, ni l’identifiant du navigateur, ni aucune valeur permettant de relier deux saisies d’une même personne. Après 90 jours, les entrées sont supprimées ; seul le nombre de questions par jour est conservé durablement. Merci de ne pas indiquer de noms de personnes privées ni d’autres données personnelles.',
           'Pour prévenir les abus, le serveur limite le nombre de réponses par jour. Il les compte en mémoire vive sous une valeur de contrôle dérivée de l’adresse IP et de l’identifiant du navigateur, à l’aide d’une clé qui change chaque jour ; ce décompte n’est enregistré nulle part et s’applique aussi aux navigateurs qui envoient « Do Not Track ». Avant chaque réponse, votre navigateur résout un petit calcul d’environ une seconde, qui tient les requêtes automatisées à distance.'
         ]
@@ -127,7 +127,7 @@ export const privacy: Record<
   },
   it: {
     title: 'Protezione dei dati',
-    updated: 'Stato: 8 dicembre 2026',
+    updated: 'Stato: 28 dicembre 2026',
     intro:
       'Questa pagina spiega quali dati Tractanda tratta durante la visita del sito e l’uso dell’API e del server MCP, e come vengono trattate le persone menzionate nei documenti dei comuni.',
     sections: [
@@ -156,7 +156,7 @@ export const privacy: Record<
       {
         title: 'Risposte sopra i risultati (beta)',
         paragraphs: [
-          'Chi cerca o pone una domanda nel campo di ricerca riceve, sopra l’elenco dei risultati, una risposta scritta da un modello linguistico a partire dai documenti dell’archivio. A tal fine il nostro server invia il testo inserito al fornitore del modello, attualmente Anthropic negli Stati Uniti (modello Claude Haiku). Il fornitore riceve il testo e i risultati della ricerca nell’archivio, non il vostro indirizzo IP. Per il trattamento presso di lui valgono le sue condizioni.',
+          'Chi cerca o pone una domanda nel campo di ricerca riceve, sopra l’elenco dei risultati, una risposta scritta da un modello linguistico a partire dai documenti dell’archivio. A tal fine il nostro server invia il testo inserito al fornitore del modello, attualmente OpenAI negli Stati Uniti (modello GPT-6 Luna, senza conservazione presso il fornitore). Il fornitore riceve il testo e i risultati della ricerca nell’archivio, non il vostro indirizzo IP. Per il trattamento presso di lui valgono le sue condizioni.',
           'Registriamo il testo inserito, la risposta e i passi della ricerca per 90 giorni, per migliorare le risposte, insieme a data, ora, lingua, volume di calcolo e costo. Non salviamo l’indirizzo IP, l’identificativo del browser né alcun valore che permetta di collegare due inserimenti della stessa persona. Dopo 90 giorni le voci vengono cancellate; resta in modo durevole solo il numero di domande al giorno. Vi preghiamo di non inserire nomi di persone private né altri dati personali.',
           'Contro gli abusi il server limita il numero di risposte al giorno. Le conta nella memoria di lavoro sotto un valore di controllo ricavato dall’indirizzo IP e dall’identificativo del browser, con una chiave che cambia ogni giorno; questo conteggio non viene salvato da nessuna parte e vale anche per i browser che inviano «Do Not Track». Prima di ogni risposta il vostro browser risolve un piccolo calcolo di circa un secondo, che tiene lontane le richieste automatizzate.'
         ]
@@ -186,7 +186,7 @@ export const privacy: Record<
   },
   en: {
     title: 'Privacy',
-    updated: 'As of 8 December 2026',
+    updated: 'As of 28 December 2026',
     intro:
       'This page explains which data Tractanda processes when the website is visited and when the API and the MCP server are used, and how people who appear in the documents of the municipalities are treated.',
     sections: [
@@ -215,7 +215,7 @@ export const privacy: Record<
       {
         title: 'Answers above the search results (beta)',
         paragraphs: [
-          'A search or question typed into the search field gets, above the list of results, an answer that a language model writes from the archive’s documents. For this our server sends what you typed to the model’s provider, at present Anthropic in the USA (model Claude Haiku). The provider receives your input and the results of the searches in the archive, not your IP address. Its own terms apply to the processing there.',
+          'A search or question typed into the search field gets, above the list of results, an answer that a language model writes from the archive’s documents. For this our server sends what you typed to the model’s provider, at present OpenAI in the USA (model GPT-6 Luna, without storage at the provider). The provider receives your input and the results of the searches in the archive, not your IP address. Its own terms apply to the processing there.',
           'We log your input, the answer and the search steps for 90 days to improve the answers, together with the date, time, language, computing effort and cost. We do not store your IP address, your browser’s identification or any value that could link two inputs of the same person. After 90 days the entries are deleted; only the number of questions per day is kept for good. Please do not enter names of private persons or other personal details.',
           'Against abuse, the server limits the number of answers per day. It counts them in memory under a check value derived from the IP address and the browser’s identification with a key that changes every day; this count is not stored anywhere and also applies to browsers that send “Do Not Track”. Before each answer your browser solves a small computation of about a second, which keeps automated requests out.'
         ]

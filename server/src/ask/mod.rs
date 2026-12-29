@@ -20,10 +20,11 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rig_agent::{Agent, AgentBuilder};
 use rig_core::DynModel;
-use rig_core::completion::{CacheRetention, GenerationOptions, Reasoning};
+use rig_core::completion::{CacheRetention, GenerationOptions, ProviderOptions, Reasoning};
 use rig_core::operation::Completion;
 use rig_core::providers::anthropic::AnthropicConfig;
 use rig_core::providers::openai::OpenAIConfig;
+use rig_core::providers::openai::extension::OpenAiOptions;
 use rig_core::tool::DynamicTool;
 use sha2::{Digest, Sha256};
 use tokio::sync::Semaphore;
@@ -206,16 +207,23 @@ impl Ask {
                 let mut provider = OpenAIConfig::new(config.api_key.clone());
                 if let Some(url) = &config.base_url {
                     provider = provider.with_base_url(url.clone());
+                    provider.client().chat(model.clone()).into()
+                } else {
+                    // OpenAI's Responses API supports reasoning across tool turns with store=false.
+                    provider.client().responses(model.clone()).into()
                 }
-                provider.client().chat(model.clone()).into()
             }
         };
         let mut options = GenerationOptions::new().reasoning(config.reasoning);
+        let mut provider_options = ProviderOptions::default();
         // each round resends what came before: cached, it costs a tenth (Anthropic)
         if config.provider == Provider::Anthropic {
             options = options.cache(CacheRetention::Short);
+        } else if config.provider == Provider::OpenAi {
+            // requests must not be stored at OpenAI
+            provider_options = provider_options.set(OpenAiOptions::default().store(false));
         }
-        Self::open(model, tools, options, config.settings).await
+        Self::open_with(model, tools, options, provider_options, config.settings).await
     }
 
     /// The chatbot on `model` with `tools`; `start` for a configured provider, a mock in tests.
@@ -225,10 +233,21 @@ impl Ask {
         options: GenerationOptions,
         settings: Settings,
     ) -> Result<Arc<Self>, String> {
+        Self::open_with(model, tools, options, ProviderOptions::default(), settings).await
+    }
+
+    async fn open_with(
+        model: impl Into<DynModel<Completion>>,
+        tools: Vec<DynamicTool>,
+        options: GenerationOptions,
+        provider_options: ProviderOptions,
+        settings: Settings,
+    ) -> Result<Arc<Self>, String> {
         let agent = AgentBuilder::new(model)
             .preamble(PROMPT)
             .max_tokens(MAX_TOKENS)
             .options(options)
+            .provider_options(provider_options)
             .dynamic_tools(tools)
             .build();
         let store = Store::open(&settings.path)

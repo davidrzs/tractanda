@@ -41,9 +41,10 @@ const PROMPT: &str = include_str!("prompt.md");
 const LANGUAGE_HINT: &str = "The visitor uses the site in {language}. When the question's \
 language is unclear, for example a single keyword, answer in {language}.";
 /// Added to the prompt when the visitor is searching within one commune.
-const COMMUNE_HINT: &str = "The visitor is searching within {name} ({canton}, BFS {bfs_id}). \
-Restrict searches and the answer to this commune, passing commune={bfs_id} directly without \
-calling list_communes.";
+const COMMUNE_HINT: &str = "The visitor currently has {name} ({canton}, BFS {bfs_id}) selected \
+as a filter. Restrict searches and the answer to this commune, passing commune={bfs_id} directly \
+without calling list_communes, unless the question explicitly names a different municipality — \
+in that case, look up the named municipality with list_communes instead.";
 /// Output tokens per model call, thinking included.
 const MAX_TOKENS: u64 = 4000;
 /// Questions answered at once; the next one is told to try again shortly.
@@ -618,6 +619,7 @@ mod tests {
         assert!(scoped.contains("uses the site in German"));
         assert!(scoped.contains("Zürich (ZH, BFS 261)"));
         assert!(scoped.contains("commune=261"));
+        assert!(scoped.contains("explicitly names a different municipality"));
     }
 
     #[test]

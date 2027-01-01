@@ -1,0 +1,5 @@
+{
+  "model": "RCP-AIaaS/deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "base_url": "https://api.swissai.svc.cscs.ch/v1",
+  "store": false
+}

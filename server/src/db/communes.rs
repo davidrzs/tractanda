@@ -114,8 +114,13 @@ fn fold(text: &str, umlauts: bool) -> String {
 
 /// One commune of the archive with its register entry and its access observations, newest
 /// check first; None when the archive does not have it. An observation whose last restriction
-/// or check is a week old or more is stale.
-pub async fn detail(pool: &SqlitePool, bfs_id: i64) -> sqlx::Result<Option<CommuneDetail>> {
+/// or check is a week old or more is stale. `lang` picks the preferred language of `brief`
+/// (`de`, `fr`, `it`, `en`), falling back to the commune's native brief when unavailable.
+pub async fn detail(
+    pool: &SqlitePool,
+    bfs_id: i64,
+    lang: Option<&str>,
+) -> sqlx::Result<Option<CommuneDetail>> {
     let commune: Option<CommuneDetail> = sqlx::query_as(
         "SELECT c.bfs_id, c.name, c.canton, c.language, c.website, c.vendor, c.lat, c.lon, \
          (SELECT count(*) FROM document_communes dc WHERE dc.bfs_id = c.bfs_id) AS documents, \
@@ -151,7 +156,7 @@ pub async fn detail(pool: &SqlitePool, bfs_id: i64) -> sqlx::Result<Option<Commu
     .bind(bfs_id)
     .fetch_all(pool)
     .await?;
-    commune.brief = brief_for(pool, bfs_id).await?;
+    commune.brief = brief_for(pool, bfs_id, lang).await?;
     Ok(Some(commune))
 }
 
@@ -164,7 +169,13 @@ struct BriefPayload {
 }
 
 /// Machine-written overview cards and questions for one commune, if present in this build.
-pub async fn brief_for(pool: &SqlitePool, bfs_id: i64) -> sqlx::Result<Option<CommuneBrief>> {
+/// When `lang` is given (`de`, `fr`, `it`, `en`), returns that language's brief if available,
+/// otherwise falls back to the commune's native language brief.
+pub async fn brief_for(
+    pool: &SqlitePool,
+    bfs_id: i64,
+    lang: Option<&str>,
+) -> sqlx::Result<Option<CommuneBrief>> {
     let has_table: Option<(i64,)> = sqlx::query_as(
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'commune_briefs'",
     )
@@ -173,12 +184,33 @@ pub async fn brief_for(pool: &SqlitePool, bfs_id: i64) -> sqlx::Result<Option<Co
     if has_table.is_none() {
         return Ok(None);
     }
-    let row: Option<(String, String, String, String)> = sqlx::query_as(
-        "SELECT language, payload, run_id, created_at FROM commune_briefs WHERE bfs_id = ?",
-    )
-    .bind(bfs_id)
-    .fetch_optional(pool)
-    .await?;
+    let requested = lang.map(str::trim).map(str::to_ascii_lowercase);
+    let mut row: Option<(String, String, String, String)> = None;
+    if let Some(code) = requested.as_deref()
+        && matches!(code, "de" | "fr" | "it" | "en")
+    {
+        row = sqlx::query_as(
+            "SELECT language, payload, run_id, created_at FROM commune_briefs \
+             WHERE bfs_id = ? AND language = ?",
+        )
+        .bind(bfs_id)
+        .bind(code)
+        .fetch_optional(pool)
+        .await?;
+    }
+    if row.is_none() {
+        row = sqlx::query_as(
+            "SELECT b.language, b.payload, b.run_id, b.created_at \
+             FROM commune_briefs b \
+             LEFT JOIN communes c ON c.bfs_id = b.bfs_id \
+             WHERE b.bfs_id = ? \
+             ORDER BY CASE WHEN b.language = c.language THEN 0 ELSE 1 END, b.created_at ASC \
+             LIMIT 1",
+        )
+        .bind(bfs_id)
+        .fetch_optional(pool)
+        .await?;
+    }
     let Some((language, payload, run_id, created_at)) = row else {
         return Ok(None);
     };

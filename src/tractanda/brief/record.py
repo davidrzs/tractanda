@@ -52,7 +52,11 @@ def version_of(parts: dict[str, bytes]) -> str:
 def versions(root: Path = PROMPTS) -> list[str]:
     if not root.exists():
         return []
-    return sorted(p.name for p in root.iterdir() if p.is_dir() and (p / PARTS[0]).exists())
+    return sorted(
+        p.name
+        for p in root.iterdir()
+        if p.is_dir() and not p.name.startswith("brief-tr-") and (p / PARTS[0]).exists()
+    )
 
 
 def load(version: str = DEFAULT_VERSION, root: Path = PROMPTS) -> PromptRecord:

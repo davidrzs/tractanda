@@ -101,7 +101,11 @@
 </script>
 
 {#if brief && (brief.cards.length || brief.questions.length)}
-  <section class="commune-brief mt-8" aria-labelledby="overview-brief">
+  <section
+    class="commune-brief mt-8"
+    aria-labelledby="overview-brief"
+    lang={brief.language !== lang ? brief.language : undefined}
+  >
     <div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
       <h2 id="overview-brief" class="text-xl font-semibold tracking-tight">{k.briefHeading}</h2>
       <span class="inline-flex items-center gap-1.5 rounded-md bg-muted px-2 py-0.5 text-sm"

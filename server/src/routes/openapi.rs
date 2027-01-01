@@ -55,7 +55,8 @@ pub fn build(public_url: &str) -> Value {
             "getCommune", "Communes",
             "One commune: its register entry, access problems of its website, and its documents per \
              year and section family.",
-            vec![bfs_id.clone()], ok::<CommuneDetail>(&mut out, "The commune."), &[404],
+            [vec![bfs_id.clone()], query::<crate::routes::communes::DetailQuery>(&mut input)].concat(),
+            ok::<CommuneDetail>(&mut out, "The commune."), &[404],
         )},
         "/api/communes/{bfs_id}/finances": {"get": operation(
             "getCommuneFinances", "Communes",

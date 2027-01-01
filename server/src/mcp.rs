@@ -511,7 +511,7 @@ impl Archive {
         Parameters(args): Parameters<CommuneArgs>,
     ) -> Result<CallToolResult, ErrorData> {
         let started = Instant::now();
-        let commune = communes::detail(&self.state.db, args.bfs_id)
+        let commune = communes::detail(&self.state.db, args.bfs_id, None)
             .await
             .map_err(internal)?;
         let Some(commune) = commune else {

@@ -60,7 +60,7 @@ pub async fn commune(
     bfs_id: i64,
     base: &str,
 ) -> sqlx::Result<Option<(CommuneDetail, DocumentPage)>> {
-    let Some(commune) = communes::detail(pool, bfs_id).await? else {
+    let Some(commune) = communes::detail(pool, bfs_id, None).await? else {
         return Ok(None);
     };
     let search = documents::Search {

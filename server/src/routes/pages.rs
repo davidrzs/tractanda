@@ -445,8 +445,12 @@ pub async fn commune(state: AppState, lang: Lang, id: String) -> Result<Response
             escape(w.website)
         ));
     }
-    let brief = crate::db::communes::brief_for(&state.db, c.bfs_id).await?;
+    let brief = crate::db::communes::brief_for(&state.db, c.bfs_id, Some(lang.code())).await?;
     if let Some(brief) = &brief {
+        let foreign = brief.language != lang.code();
+        if foreign {
+            facts.push_str(&format!("<div lang=\"{}\">", escape(&brief.language)));
+        }
         if !brief.cards.is_empty() {
             facts.push_str("<ul>");
             for card in &brief.cards {
@@ -480,6 +484,9 @@ pub async fn commune(state: AppState, lang: Lang, id: String) -> Result<Response
                 ));
             }
             facts.push_str("</dl>");
+        }
+        if foreign {
+            facts.push_str("</div>");
         }
     }
     if !documents.facets.years.is_empty() {
@@ -529,7 +536,10 @@ pub async fn commune(state: AppState, lang: Lang, id: String) -> Result<Response
     if let Some(site) = website {
         place["sameAs"] = json!(site);
     }
-    let json_ld = match brief.as_ref().filter(|b| !b.questions.is_empty()) {
+    let json_ld = match brief
+        .as_ref()
+        .filter(|b| !b.questions.is_empty() && b.language == lang.code())
+    {
         Some(b) => {
             let mut place_node = place;
             if let Some(obj) = place_node.as_object_mut() {

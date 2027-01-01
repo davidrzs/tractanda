@@ -200,14 +200,16 @@ CREATE TABLE IF NOT EXISTS finance_years (
     PRIMARY KEY (bfs_id, year, kind)
 ) WITHOUT ROWID;
 
--- Machine-written commune overview cards and questions (`tractanda brief`): one per commune,
--- validated so every cited document and page exists in this serving database.
+-- Machine-written commune overview cards and questions (`tractanda brief`): one per commune and
+-- language (the original plus validated translations), verified so every cited document and page
+-- exists in this serving database.
 CREATE TABLE IF NOT EXISTS commune_briefs (
-    bfs_id INTEGER PRIMARY KEY REFERENCES communes (bfs_id),
-    language TEXT NOT NULL,         -- de | fr | it
+    bfs_id INTEGER NOT NULL REFERENCES communes (bfs_id),
+    language TEXT NOT NULL,         -- de | fr | it | en
     payload TEXT NOT NULL,          -- JSON: {"cards": [...], "questions": [...]}
     run_id TEXT NOT NULL REFERENCES runs (id),
-    created_at TEXT NOT NULL        -- ISO timestamp, UTC
+    created_at TEXT NOT NULL,       -- ISO timestamp, UTC
+    PRIMARY KEY (bfs_id, language)
 ) WITHOUT ROWID;
 
 -- How this file was built: built_at (ISO timestamp, UTC) and git_commit (as in releases; empty

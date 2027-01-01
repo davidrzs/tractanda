@@ -9,6 +9,7 @@ import typer
 
 from ..brief import record, store
 from ..brief import run as brief_run
+from ..brief import translate as brief_translate
 from ..config import settings
 
 log = logging.getLogger(__name__)
@@ -53,16 +54,55 @@ def run_briefs(
     )
 
 
+@app.command("translate")
+def translate_briefs(
+    communes: list[int] = typer.Option(
+        None, "--commune", "-c", help="Specific BFS IDs to translate (repeatable)."
+    ),
+    limit: int | None = typer.Option(None, help="Maximum number of pending communes to translate."),
+    workers: int = typer.Option(10, min=1, max=32, help="Concurrent in-flight API requests."),
+    rpm: float = typer.Option(14.0, min=0.0, help="Max request starts per minute (0 = unlimited)."),
+    version: str = typer.Option(
+        brief_translate.DEFAULT_VERSION, help="Committed translation prompt record version."
+    ),
+    retry_failed: bool = typer.Option(False, help="Retry translations whose last run had errors."),
+) -> None:
+    """Translate validated commune briefs into the other site languages (de, fr, it, en)."""
+    api_key = (
+        settings.swissai_research_api_key.get_secret_value()
+        if settings.swissai_research_api_key
+        else None
+    )
+    counts = brief_translate.run(
+        serving_path=settings.serving_db,
+        process_path=settings.process_db,
+        version=version,
+        communes=communes or None,
+        limit=limit,
+        workers=workers,
+        rpm=rpm,
+        retry_failed=retry_failed,
+        api_key=api_key,
+    )
+    typer.echo(
+        f"brief-tr {version}: ok={counts['ok']} failed={counts['failed']} "
+        f"skipped={counts['skipped']}"
+    )
+
+
 @app.command("status")
 def status() -> None:
-    """Show how many commune briefs are stored in process.db per prompt version."""
+    """Show how many commune briefs and translations are stored in process.db."""
     if not settings.process_db.exists():
         typer.echo("process.db does not exist yet.")
         return
     with closing(store.connect(settings.process_db)) as db:
         rows = store.summary_counts(db)
-    if not rows:
+        tr_rows = store.translation_summary_counts(db)
+    if not rows and not tr_rows:
         typer.echo("No commune briefs stored yet.")
         return
     for version, model, total, valid in rows:
         typer.echo(f"{version}  {model}  valid={valid}/{total}")
+    for version, model, lang, total, valid in tr_rows:
+        typer.echo(f"{version}  {model}  [{lang}]  valid={valid}/{total}")

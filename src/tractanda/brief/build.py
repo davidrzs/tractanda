@@ -1,7 +1,8 @@
-"""Copy validated commune briefs from ``process.db`` into ``serving.db``."""
+"""Copy validated commune briefs and translations from ``process.db`` into ``serving.db``."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import sqlite3
@@ -16,6 +17,37 @@ NOTE = (
     "that every cited document and page belongs to the commune and exists in the archive, and "
     "that no redaction placeholders appear. No person has checked them."
 )
+
+TRANSLATE_NOTE = (
+    "Translations of validated commune overview cards and questions into the other site languages "
+    "(de, fr, it, en) using Structured Outputs. Document hashes, page numbers and card tones are "
+    "preserved deterministically from the source brief. No person has checked them."
+)
+
+
+def _valid_payload(
+    bfs_id: int,
+    payload_json: str,
+    doc_communes: set[tuple[int, str]],
+    doc_pages: dict[str, int | None],
+) -> bool:
+    try:
+        payload = json.loads(payload_json)
+    except json.JSONDecodeError:
+        return False
+    cards = payload.get("cards") or []
+    questions = payload.get("questions") or []
+    if not cards and not questions:
+        return False
+    for item in (*cards, *questions):
+        sha = item.get("sha256")
+        page = item.get("page")
+        if (bfs_id, sha) not in doc_communes:
+            return False
+        max_page = doc_pages.get(sha)
+        if not isinstance(page, int) or page < 1 or (max_page and page > max_page):
+            return False
+    return True
 
 
 def write(db: sqlite3.Connection, process_path: Path) -> None:
@@ -35,6 +67,19 @@ def write(db: sqlite3.Connection, process_path: Path) -> None:
             ORDER BY created_at DESC, prompt_version DESC
             """
         ).fetchall()
+        tr_rows: list[tuple[int, str, str, str, str, str, str]] = []
+        if process.execute(
+            "SELECT 1 FROM sqlite_master WHERE name = 'commune_brief_translations'"
+        ).fetchone():
+            tr_rows = process.execute(
+                """
+                SELECT bfs_id, language, prompt_version, source_hash, model, payload_json,
+                       created_at
+                FROM commune_brief_translations
+                WHERE errors_json = '[]'
+                ORDER BY created_at DESC, prompt_version DESC
+                """
+            ).fetchall()
 
     if not rows:
         return
@@ -45,51 +90,62 @@ def write(db: sqlite3.Connection, process_path: Path) -> None:
     }
     doc_pages = {r[0]: r[1] for r in db.execute("SELECT sha256, page_count FROM documents")}
 
-    chosen: dict[int, tuple[int, str, str, str, str]] = {}
-    run_models: dict[str, str] = {}
+    chosen_orig: dict[int, tuple[str, str]] = {}  # bfs_id -> (source_hash, orig_language)
+    chosen_rows: dict[tuple[int, str], tuple[int, str, str, str, str]] = {}
+    run_meta: dict[str, tuple[str, str, str]] = {}  # run_id -> (stage, model, note)
     run_counts: dict[str, int] = {}
 
     for bfs_id, prompt_version, model, language, payload_json, created_at in rows:
-        if bfs_id in chosen or bfs_id not in communes:
+        if bfs_id in chosen_orig or bfs_id not in communes:
             continue
-        try:
-            payload = json.loads(payload_json)
-        except json.JSONDecodeError:
+        if not _valid_payload(bfs_id, payload_json, doc_communes, doc_pages):
             continue
-        cards = payload.get("cards") or []
-        questions = payload.get("questions") or []
-        if not cards and not questions:
-            continue
-        # Drop any brief referencing a document no longer in this serving build.
-        valid = True
-        for item in (*cards, *questions):
-            sha = item.get("sha256")
-            page = item.get("page")
-            if (bfs_id, sha) not in doc_communes:
-                valid = False
-                break
-            max_page = doc_pages.get(sha)
-            if not isinstance(page, int) or page < 1 or (max_page and page > max_page):
-                valid = False
-                break
-        if not valid:
-            continue
-
-        chosen[bfs_id] = (bfs_id, language, payload_json, prompt_version, created_at)
-        run_models[prompt_version] = model
+        src_hash = hashlib.sha256(payload_json.encode()).hexdigest()[:16]
+        chosen_orig[bfs_id] = (src_hash, language)
+        chosen_rows[(bfs_id, language)] = (
+            bfs_id,
+            language,
+            payload_json,
+            prompt_version,
+            created_at,
+        )
+        run_meta[prompt_version] = ("brief", model, NOTE)
         run_counts[prompt_version] = run_counts.get(prompt_version, 0) + 1
 
-    if not chosen:
+    if not chosen_rows:
         return
+
+    tr_count = 0
+    for bfs_id, language, prompt_version, source_hash, model, payload_json, created_at in tr_rows:
+        orig = chosen_orig.get(bfs_id)
+        if orig is None or orig[0] != source_hash or language == orig[1]:
+            continue
+        if (bfs_id, language) in chosen_rows:
+            continue
+        if not _valid_payload(bfs_id, payload_json, doc_communes, doc_pages):
+            continue
+        chosen_rows[(bfs_id, language)] = (
+            bfs_id,
+            language,
+            payload_json,
+            prompt_version,
+            created_at,
+        )
+        run_meta[prompt_version] = ("brief_translate", model, TRANSLATE_NOTE)
+        run_counts[prompt_version] = run_counts.get(prompt_version, 0) + 1
+        tr_count += 1
 
     db.executemany(
         "INSERT OR REPLACE INTO runs (id, stage, model, settings, note, documents) "
-        "VALUES (?, 'brief', ?, '{}', ?, ?)",
-        [(rid, run_models[rid], NOTE, count) for rid, count in sorted(run_counts.items())],
+        "VALUES (?, ?, ?, '{}', ?, ?)",
+        [
+            (rid, run_meta[rid][0], run_meta[rid][1], run_meta[rid][2], count)
+            for rid, count in sorted(run_counts.items())
+        ],
     )
     db.executemany(
         "INSERT INTO commune_briefs (bfs_id, language, payload, run_id, created_at) "
         "VALUES (?, ?, ?, ?, ?)",
-        sorted(chosen.values()),
+        [chosen_rows[key] for key in sorted(chosen_rows)],
     )
-    log.info("brief build: %d communes written", len(chosen))
+    log.info("brief build: %d communes written (+%d translations)", len(chosen_orig), tr_count)

@@ -2830,12 +2830,20 @@ async fn a_commune_carries_its_overview_brief_in_api_and_ssr() {
     let database = temp_path("brief-serving.db");
     let brief_sql = r#"
 INSERT INTO runs VALUES ('brief-0001', 'brief', 'DeepSeek-V4.1-Flash', '{}', 'Overview brief.', 1);
+INSERT INTO runs VALUES ('brief-tr-0001', 'brief_translate', 'DeepSeek-V4.1-Flash', '{}', 'Brief translations.', 1);
 INSERT INTO commune_briefs VALUES (
   261,
   'de',
   '{"cards":[{"status":"Steuerfuss","tone":"neutral","metric":"119 %","title":"Steuerfuss 2024","text":"Der Steuerfuss bleibt bei 119 Prozent.","sha256":"cccc","page":4,"citation_label":"Budget 2024, S. 4"}],"questions":[{"question":"Wie hoch ist der Steuerfuss 2024?","answer":"Der Steuerfuss liegt bei 119 Prozent.","sha256":"cccc","page":4,"citation_label":"Budget 2024, S. 4"}]}',
   'brief-0001',
   '2026-12-11T10:00:00Z'
+);
+INSERT INTO commune_briefs VALUES (
+  261,
+  'en',
+  '{"cards":[{"status":"Tax rate","tone":"neutral","metric":"119%","title":"2024 tax rate","text":"The tax rate remains at 119 percent.","sha256":"cccc","page":4,"citation_label":"Budget 2024, p. 4"}],"questions":[{"question":"What is the 2024 tax rate?","answer":"The tax rate is 119 percent.","sha256":"cccc","page":4,"citation_label":"Budget 2024, p. 4"}]}',
+  'brief-tr-0001',
+  '2027-01-01T10:00:00Z'
 );
 "#;
     create(&database, &[SERVING, ROWS, brief_sql]).await;
@@ -2857,20 +2865,33 @@ INSERT INTO commune_briefs VALUES (
     };
     let router = app(state, &static_dir, &["localhost".to_string()]);
 
-    // API includes brief for Zurich and omits it for Yverdon
+    // API includes native brief by default, translates on ?lang=en, falls back to native on ?lang=fr
     let (status, zh) = get(&router, "/api/communes/261").await;
     assert_eq!(status, StatusCode::OK);
+    assert_eq!(zh["brief"]["language"], "de");
     assert_eq!(zh["brief"]["run_id"], "brief-0001");
     assert_eq!(zh["brief"]["cards"][0]["metric"], "119 %");
     assert_eq!(
         zh["brief"]["questions"][0]["question"],
         "Wie hoch ist der Steuerfuss 2024?"
     );
+    let (status, zh_en) = get(&router, "/api/communes/261?lang=en").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(zh_en["brief"]["language"], "en");
+    assert_eq!(zh_en["brief"]["run_id"], "brief-tr-0001");
+    assert_eq!(
+        zh_en["brief"]["questions"][0]["question"],
+        "What is the 2024 tax rate?"
+    );
+    let (status, zh_fr) = get(&router, "/api/communes/261?lang=fr").await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(zh_fr["brief"]["language"], "de");
+
     let (status, yverdon) = get(&router, "/api/communes/5938").await;
     assert_eq!(status, StatusCode::OK);
     assert!(yverdon["brief"].is_null());
 
-    // Crawler SSR HTML embeds cards, questions, and FAQPage JSON-LD
+    // Crawler SSR HTML embeds matching-language cards, questions, and FAQPage JSON-LD
     let (status, _, body) = send(
         &router,
         Request::get("/de/gemeinden/261")
@@ -2885,6 +2906,32 @@ INSERT INTO commune_briefs VALUES (
     assert!(html.contains("/original/cccc?commune=261&amp;page=4"));
     assert!(html.contains("\"@type\":\"FAQPage\""));
     assert!(html.contains("\"@type\":\"AdministrativeArea\""));
+
+    let (status, _, body) = send(
+        &router,
+        Request::get("/en/gemeinden/261")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let html_en = String::from_utf8(body.to_vec()).unwrap();
+    assert!(html_en.contains("119% — 2024 tax rate"));
+    assert!(html_en.contains("What is the 2024 tax rate?"));
+    assert!(html_en.contains("\"@type\":\"FAQPage\""));
+
+    // Untranslated language falls back to native brief tagged with lang="de" and omits FAQPage JSON-LD
+    let (status, _, body) = send(
+        &router,
+        Request::get("/fr/gemeinden/261")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let html_fr = String::from_utf8(body.to_vec()).unwrap();
+    assert!(html_fr.contains("<div lang=\"de\">"));
+    assert!(!html_fr.contains("\"@type\":\"FAQPage\""));
 
     let _ = std::fs::remove_file(&database);
     let _ = std::fs::remove_dir_all(&static_dir);

@@ -2,11 +2,20 @@
 
 use axum::Json;
 use axum::extract::State;
+use rmcp::schemars::JsonSchema;
+use serde::Deserialize;
 
 use crate::AppState;
 use crate::db::communes;
-use crate::error::{ApiError, ApiResult, Path};
+use crate::error::{ApiError, ApiResult, Path, Query};
 use crate::models::{CantonFinances, Commune, CommuneDetail, Finances, RegisterEntry};
+
+#[derive(Debug, Default, Deserialize, JsonSchema)]
+#[schemars(crate = "rmcp::schemars")]
+pub struct DetailQuery {
+    /// Preferred language (`de`, `fr`, `it`, `en`) for the commune's overview brief.
+    pub lang: Option<String>,
+}
 
 pub async fn list(State(state): State<AppState>) -> ApiResult<Vec<Commune>> {
     Ok(Json(communes::list(&state.db).await?))
@@ -15,8 +24,9 @@ pub async fn list(State(state): State<AppState>) -> ApiResult<Vec<Commune>> {
 pub async fn detail(
     State(state): State<AppState>,
     Path(bfs_id): Path<i64>,
+    Query(query): Query<DetailQuery>,
 ) -> ApiResult<CommuneDetail> {
-    communes::detail(&state.db, bfs_id)
+    communes::detail(&state.db, bfs_id, query.lang.as_deref())
         .await?
         .map(Json)
         .ok_or_else(|| ApiError::not_found("commune not found"))

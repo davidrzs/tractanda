@@ -246,7 +246,8 @@ def test_a_date_or_year_after_the_build_day_is_left_out(tmp_path, monkeypatch):
     ).fetchone() == (None, "2024", 2024, None)
 
 
-NEXT_YEAR = dt.date.today().year + 1
+TODAY = dt.date.today()
+NEXT_YEAR = TODAY.year + 1
 
 
 @pytest.mark.parametrize(
@@ -254,7 +255,7 @@ NEXT_YEAR = dt.date.today().year + 1
     [
         ("2024-09-17", [2025], 2025),  # a budget counts for its financial year, not its adoption
         ("2025-04-02", [2024], 2024),  # and accounts for the year they close
-        (f"{NEXT_YEAR - 1}-11-20", [NEXT_YEAR], NEXT_YEAR),  # next year's budget, out this autumn
+        (TODAY.isoformat(), [NEXT_YEAR], NEXT_YEAR),  # next year's budget, out today
         ("2024-11-28", [2025, 2024], 2024),  # several years: the year of the date
         ("2019-10-01", [2021, 2020, 2022], 2020),  # a financial plan: the first of its years
         ("2024-05-02", [], 2024),  # no year read: the year of the date

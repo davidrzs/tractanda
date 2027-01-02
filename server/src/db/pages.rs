@@ -70,3 +70,65 @@ pub async fn commune(
     let documents = documents::search(pool, &search, base).await?;
     Ok(Some((commune, documents)))
 }
+
+/// Up to `limit` nearby communes with documents, matching the front end's neighbour list: nearest
+/// by great-circle distance when coordinates are known, otherwise the canton's communes with the
+/// most documents.
+pub async fn neighbours(
+    pool: &SqlitePool,
+    bfs_id: i64,
+    canton: &str,
+    lat: Option<f64>,
+    lon: Option<f64>,
+    limit: usize,
+) -> sqlx::Result<Vec<CommuneRef>> {
+    if let (Some(lat1), Some(lon1)) = (lat, lon) {
+        let rows: Vec<(i64, String, String, f64, f64)> = sqlx::query_as(
+            "SELECT c.bfs_id, c.name, c.canton, c.lat, c.lon FROM communes c \
+             WHERE c.bfs_id != ? AND c.lat IS NOT NULL AND c.lon IS NOT NULL \
+               AND EXISTS (SELECT 1 FROM document_communes dc WHERE dc.bfs_id = c.bfs_id)",
+        )
+        .bind(bfs_id)
+        .fetch_all(pool)
+        .await?;
+        let mut ranked: Vec<(f64, CommuneRef)> = rows
+            .into_iter()
+            .map(|(id, name, canton, lat2, lon2)| {
+                (
+                    km_between(lat1, lon1, lat2, lon2),
+                    CommuneRef {
+                        bfs_id: id,
+                        name,
+                        canton,
+                    },
+                )
+            })
+            .collect();
+        ranked.sort_by(|a, b| {
+            a.0.total_cmp(&b.0)
+                .then_with(|| a.1.bfs_id.cmp(&b.1.bfs_id))
+        });
+        return Ok(ranked.into_iter().take(limit).map(|(_, c)| c).collect());
+    }
+    sqlx::query_as(
+        "SELECT c.bfs_id, c.name, c.canton FROM communes c \
+         WHERE c.bfs_id != ? AND c.canton = ? \
+           AND EXISTS (SELECT 1 FROM document_communes dc WHERE dc.bfs_id = c.bfs_id) \
+         ORDER BY (SELECT count(*) FROM document_communes dc WHERE dc.bfs_id = c.bfs_id) DESC, \
+                  c.name ASC \
+         LIMIT ?",
+    )
+    .bind(bfs_id)
+    .bind(canton)
+    .bind(i64::try_from(limit).unwrap_or(6))
+    .fetch_all(pool)
+    .await
+}
+
+fn km_between(lat1: f64, lon1: f64, lat2: f64, lon2: f64) -> f64 {
+    let d_lat = (lat2 - lat1).to_radians();
+    let d_lon = (lon2 - lon1).to_radians();
+    let a = (d_lat / 2.0).sin().powi(2)
+        + lat1.to_radians().cos() * lat2.to_radians().cos() * (d_lon / 2.0).sin().powi(2);
+    6371.0 * 2.0 * a.sqrt().atan2((1.0 - a).max(0.0).sqrt())
+}

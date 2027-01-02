@@ -1671,6 +1671,9 @@ async fn commune_pages_carry_their_facts_for_crawlers() {
     assert!(facts.contains(
         "<li>12.06.2024: <a href=\"https://example.test/original/aaaa?commune=261\" rel=\"nofollow\">Protokoll Gemeindeversammlung 2024</a></li>"
     ));
+    assert!(facts.contains(
+        "<h2>Communes voisines</h2><ul><li><a href=\"/fr/gemeinden/5938\">Yverdon-les-Bains (VD)</a></li></ul>"
+    ));
     // a newly deployed front end names new script files: the next page uses its shell at once
     let deployed = SHELL.replace("<head>", "<head><script src=\"/_app/new.js\"></script>");
     std::fs::write(f.static_dir.join("index.html"), deployed).unwrap();

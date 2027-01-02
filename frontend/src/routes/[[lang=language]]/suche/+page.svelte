@@ -24,13 +24,14 @@
   let commune = $derived(
     /^\d+$/.test(data.filters.commune) ? Number(data.filters.commune) : undefined
   );
-  // the words are a commune's name: its page is likely what the visitor wants
+  // the words are a commune's name: its page is likely what the visitor wants, so do not
+  // auto-run the chatbot even when full-text search finds nothing
   let named = $derived(data.filters.commune ? [] : communesNamed(data.communes, question));
   let askable = $derived(question.length >= 3 && question.length <= 500);
   $effect(() => {
     answer = !askable
       ? null
-      : page.state.ask && (isQuestion(question) || data.results.total === 0)
+      : page.state.ask && !named.length && (isQuestion(question) || data.results.total === 0)
         ? answerFor(question, lang, commune)
         : offer(question, lang, commune);
   });
@@ -99,12 +100,13 @@
       {#if named.length}<ul class="named-communes mt-4 flex flex-wrap gap-2 text-sm">
           {#each named as c (c.bfs_id)}<li>
               <a
-                class="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border bg-white px-3 shadow-xs outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                class="inline-flex min-h-10 items-center gap-2 rounded-lg border border-primary/30 bg-white px-3.5 shadow-xs outline-none hover:border-primary/60 hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
                 href={href(`/gemeinden/${c.bfs_id}`, lang)}
                 ><span class="text-muted-foreground">{searchCopy[lang].toCommune}</span>
-                <span class="font-medium">{c.name} {c.canton}</span>{#if c.documents}
+                <span class="font-semibold text-foreground">{c.name} {c.canton}</span
+                >{#if c.documents}
                   <span class="text-muted-foreground">{docs(c.documents, lang)}</span>{/if}
-                <span aria-hidden="true">→</span></a
+                <span class="text-primary" aria-hidden="true">→</span></a
               >
             </li>{/each}
         </ul>{/if}

@@ -176,6 +176,37 @@ test('keywords that find something are offered an answer, those that find nothin
   expect(asked).toHaveLength(1);
 });
 
+test('a plain commune name shows the commune card and does not auto-run the chatbot', async ({
+  page
+}) => {
+  const { asked } = await mock(page, (_, origin) => answered(origin));
+  await page.route('**/api/communes', (route) =>
+    route.fulfill({
+      json: [
+        {
+          bfs_id: 5482,
+          name: 'Éclépens',
+          canton: 'VD',
+          language: 'fr',
+          website: null,
+          lat: 46.65,
+          lon: 6.53,
+          documents: 42,
+          register_status: 'configured',
+          register_note: null
+        }
+      ]
+    })
+  );
+  await page.goto('/fr/suche');
+  const box = page.locator('input[name="q"]');
+  await box.fill('éclepens');
+  await box.press('Enter');
+  await expect(page.locator('.named-communes a')).toHaveAttribute('href', '/fr/gemeinden/5482');
+  await expect(page.locator('.ask-offer')).toBeVisible();
+  expect(asked).toEqual([]);
+});
+
 test('a refusal leaves the list and says why; the chatbot off shows nothing', async ({ page }) => {
   await mock(page, () => ({
     status: 429,

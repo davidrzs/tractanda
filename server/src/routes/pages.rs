@@ -521,6 +521,24 @@ pub async fn commune(state: AppState, lang: Lang, id: String) -> Result<Response
         }
         facts.push_str("</ul>");
     }
+    let neighbours = pages::neighbours(&state.db, c.bfs_id, &c.canton, c.lat, c.lon, 6).await?;
+    if !neighbours.is_empty() {
+        facts.push_str(&format!("<h2>{}</h2><ul>", escape(w.neighbours)));
+        for n in &neighbours {
+            let label = if n.canton == c.canton {
+                escape(&n.name)
+            } else {
+                format!("{} ({})", escape(&n.name), escape(&n.canton))
+            };
+            facts.push_str(&format!(
+                "<li><a href=\"/{}/gemeinden/{}\">{}</a></li>",
+                lang.code(),
+                n.bfs_id,
+                label
+            ));
+        }
+        facts.push_str("</ul>");
+    }
     let mut place = json!({
         "@context": "https://schema.org",
         "@type": "AdministrativeArea",

@@ -89,6 +89,7 @@ pub struct Words {
     pub no_year: &'static str,
     pub untitled: &'static str,
     pub recent: &'static str,
+    pub neighbours: &'static str,
     pub website: &'static str,
     pub about: &'static str,
     pub about_text: &'static str,
@@ -128,6 +129,7 @@ const DE: Words = Words {
     no_year: "ohne Jahr",
     untitled: "Dokument ohne Titel",
     recent: "Neueste Dokumente",
+    neighbours: "Nachbargemeinden",
     website: "Website der Gemeinde",
     about: "Über Tractanda",
     about_text: "Tractanda sammelt die öffentlichen Dokumente der Schweizer Gemeinden von ihren \
@@ -175,6 +177,7 @@ const FR: Words = Words {
     no_year: "sans année",
     untitled: "Document sans titre",
     recent: "Documents récents",
+    neighbours: "Communes voisines",
     website: "Site de la commune",
     about: "À propos de Tractanda",
     about_text: "Tractanda rassemble les documents publics des communes suisses sur leurs \
@@ -224,6 +227,7 @@ const IT: Words = Words {
     no_year: "senza anno",
     untitled: "Documento senza titolo",
     recent: "Documenti recenti",
+    neighbours: "Comuni vicini",
     website: "Sito del comune",
     about: "Informazioni su Tractanda",
     about_text: "Tractanda raccoglie i documenti pubblici dei comuni svizzeri dai loro siti, li \
@@ -270,6 +274,7 @@ const EN: Words = Words {
     no_year: "no year",
     untitled: "Untitled document",
     recent: "Latest documents",
+    neighbours: "Neighbouring municipalities",
     website: "Municipality website",
     about: "About Tractanda",
     about_text: "Tractanda collects the public documents of Swiss municipalities from their \

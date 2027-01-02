@@ -2,9 +2,14 @@ import { apiOptional } from '$lib/api';
 import type { CantonFinances, DocumentPage, Finances } from '$lib/types';
 import { redirect } from '@sveltejs/kit';
 // The overview. The commune page used to be the document list, its filters in the query: an old
-// link with a query goes to the list, which now has its own address.
+// link with document-list filters goes to the list, while tracking params (?utm_source=...) stay
+// on the overview.
+const DOC_FILTERS = ['q', 'section', 'family', 'first_family', 'body', 'year', 'offset'];
+
 export async function load({ params, url, parent, fetch }) {
-  if (url.search) redirect(308, `${url.pathname.replace(/\/$/, '')}/dokumente${url.search}`);
+  if (DOC_FILTERS.some((key) => url.searchParams.has(key))) {
+    redirect(308, `${url.pathname.replace(/\/$/, '')}/dokumente${url.search}`);
+  }
   const { commune } = await parent();
   const [finances, cantonFinances, latest]: [
     Finances | null,

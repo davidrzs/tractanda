@@ -1679,14 +1679,22 @@ async fn commune_pages_carry_their_facts_for_crawlers() {
     std::fs::write(f.static_dir.join("index.html"), deployed).unwrap();
     let (_, _, html) = page(&f.router, "/fr/gemeinden/261").await;
     assert!(html.contains("/_app/new.js"));
-    // its tabs are the same page, whose canonical address is the overview
+    // its tabs are the same page, whose canonical address is the overview and which stay noindex
+    // even when commune indexing is on
+    let indexed = build(false, true, true, false).await;
+    let (_, _, overview) = page(&indexed.router, "/fr/gemeinden/261").await;
+    assert!(!overview.contains("<meta name=\"robots\" content=\"noindex\">"));
     for tab in ["dokumente", "finanzen"] {
-        let (status, _, html) = page(&f.router, &format!("/fr/gemeinden/261/{tab}")).await;
+        let (status, _, html) = page(&indexed.router, &format!("/fr/gemeinden/261/{tab}")).await;
         assert_eq!(status, StatusCode::OK, "{tab}");
         assert!(
             html.contains(
                 "<link rel=\"canonical\" href=\"https://example.test/fr/gemeinden/261\">"
             )
+        );
+        assert!(
+            html.contains("<meta name=\"robots\" content=\"noindex\">"),
+            "{tab}"
         );
     }
     for unknown in [

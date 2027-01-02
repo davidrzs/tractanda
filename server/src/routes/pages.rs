@@ -283,7 +283,9 @@ pub async fn commune_tab(
     tab: String,
 ) -> Result<Response, ApiError> {
     if matches!(tab.as_str(), "dokumente" | "finanzen") {
-        commune(state, lang, id).await
+        // Sub-tabs render the same SSR shell as the overview; keep them out of search indexes so
+        // search engines always send visitors to the overview with its briefs and FAQPage JSON-LD.
+        commune_page(state, lang, id, true).await
     } else {
         Ok(missing(state, lang, format!("gemeinden/{id}/{tab}")).await)
     }
@@ -409,6 +411,15 @@ fn atom_timestamp(raw: &str) -> String {
 }
 
 pub async fn commune(state: AppState, lang: Lang, id: String) -> Result<Response, ApiError> {
+    commune_page(state, lang, id, false).await
+}
+
+async fn commune_page(
+    state: AppState,
+    lang: Lang,
+    id: String,
+    force_noindex: bool,
+) -> Result<Response, ApiError> {
     let path = format!("/gemeinden/{id}");
     let found = match id.parse::<i64>() {
         Ok(bfs_id) if bfs_id > 0 => {
@@ -625,8 +636,9 @@ pub async fn commune(state: AppState, lang: Lang, id: String) -> Result<Response
         path,
         json_ld: Some(json_ld),
         facts,
-        // a commune without documents has nothing to find yet
-        noindex: !state.site.index_communes || c.documents == 0,
+        // a commune without documents has nothing to find yet; sub-tabs stay noindex so search
+        // engines consolidate on the main overview URL
+        noindex: force_noindex || !state.site.index_communes || c.documents == 0,
     };
     Ok(html(&state, StatusCode::OK, &page).await)
 }
